@@ -1,0 +1,52 @@
+import chalk from "chalk";
+import { detectPackageManager } from "./package-manager.js";
+export function displayInstallationPlan(analysis, options) {
+    const totalToInstall = options.force
+        ? analysis.components.length
+        : analysis.totalToInstall;
+    console.log("\n" + chalk.bold("Installation Plan:"));
+    console.log(chalk.gray("\u00c4".repeat(50)));
+    console.log(`${chalk.cyan("Components to install:")} ${chalk.white(totalToInstall)}`);
+    if (analysis.dependencies.size > 0) {
+        console.log(`${chalk.cyan("Additional dependencies:")} ${chalk.white(analysis.dependencies.size)}`);
+        console.log(chalk.gray(`  ${Array.from(analysis.dependencies).join(", ")}`));
+    }
+    if (analysis.npmDependencies.size > 0) {
+        console.log(`${chalk.cyan("NPM packages required:")} ${chalk.white(analysis.npmDependencies.size)}`);
+        console.log(chalk.gray(`  ${Array.from(analysis.npmDependencies).join(", ")}`));
+    }
+    if (analysis.conflicts.length > 0 && !options.force) {
+        console.log(`${chalk.yellow("Conflicts detected:")} ${chalk.white(analysis.conflicts.length)}`);
+        console.log(chalk.gray(`  ${analysis.conflicts.join(", ")}`));
+    }
+    console.log(chalk.gray("\u00c4".repeat(50)) + "\n");
+}
+export async function displayManualInstallInstructions(dependencies, cwd) {
+    const packageManager = await detectPackageManager(cwd);
+    const installCmd = packageManager === "npm" ? "install" : "add";
+    console.log(chalk.yellow("\nPlease install the following dependencies:"));
+    console.log(chalk.cyan(`${packageManager} ${installCmd} ${Array.from(dependencies).join(" ")}`));
+    console.log();
+}
+export function displayResults(result, options) {
+    console.log("\n" + chalk.bold("Installation Results:"));
+    console.log(chalk.gray("\u00c4".repeat(50)));
+    if (result.installed.length > 0) {
+        console.log(chalk.green(`\u00fb Installed (${result.installed.length}):`));
+        result.installed.forEach((name) => console.log(chalk.gray(`  \u0007 ${name}`)));
+    }
+    if (result.skipped.length > 0 && !options.force) {
+        console.log(chalk.yellow(`? Skipped (${result.skipped.length}):`));
+        result.skipped.forEach((name) => console.log(chalk.gray(`  \u0007 ${name} (already exists)`)));
+    }
+    if (result.failed.length > 0) {
+        console.log(chalk.red(`? Failed (${result.failed.length}):`));
+        result.failed.forEach((name) => console.log(chalk.gray(`  \u0007 ${name}`)));
+    }
+    console.log(chalk.gray("\u00c4".repeat(50)));
+    if (result.installed.length > 0) {
+        console.log(chalk.green.bold(`\n\u00fb Successfully installed ${result.installed.length} component${result.installed.length !== 1 ? "s" : ""}!`));
+    }
+    console.log();
+}
+//# sourceMappingURL=ui.js.map

@@ -1,0 +1,98 @@
+import path from "node:path";
+import { detect } from "@antfu/ni";
+import { fileExists } from "../../lib/fs.js";
+import { directoryExists } from "./filesystem.js";
+import { collectDependencies, readPackageJson } from "./package-json.js";
+export async function detectProject(cwd) {
+    const [hasPackageJson, nextConfigs, viteConfigs, hasTsConfig, postCssConfigs, hasSrcDir, hasAppDir, hasPagesDir, componentsDirs,] = await Promise.all([
+        fileExists(path.join(cwd, "package.json")),
+        Promise.all([
+            fileExists(path.join(cwd, "next.config.js")),
+            fileExists(path.join(cwd, "next.config.mjs")),
+            fileExists(path.join(cwd, "next.config.ts")),
+        ]),
+        Promise.all([
+            fileExists(path.join(cwd, "vite.config.js")),
+            fileExists(path.join(cwd, "vite.config.ts")),
+        ]),
+        fileExists(path.join(cwd, "tsconfig.json")),
+        Promise.all([
+            fileExists(path.join(cwd, "postcss.config.js")),
+            fileExists(path.join(cwd, "postcss.config.mjs")),
+            fileExists(path.join(cwd, "postcss.config.ts")),
+        ]),
+        directoryExists(path.join(cwd, "src")),
+        directoryExists(path.join(cwd, "app")),
+        directoryExists(path.join(cwd, "pages")),
+        Promise.all([
+            directoryExists(path.join(cwd, "components")),
+            directoryExists(path.join(cwd, "src/components")),
+        ]),
+    ]);
+    if (!hasPackageJson) {
+        throw new Error("No package.json found. Please run this command in a valid project directory.");
+    }
+    const hasNextConfig = nextConfigs.some(Boolean);
+    const hasViteConfig = viteConfigs.some(Boolean);
+    // const hasPostCssConfig = postCssConfigs.some(Boolean)
+    const hasComponentsDir = componentsDirs.some(Boolean);
+    const packageJson = await readPackageJson(cwd);
+    const dependencies = collectDependencies(packageJson);
+    let framework = "unknown";
+    if (dependencies.next || hasNextConfig) {
+        framework = "next";
+    }
+    else if (dependencies.vite || hasViteConfig) {
+        framework = "vite";
+    }
+    else if (dependencies.react) {
+        framework = "react";
+    }
+    const hasTailwind = Boolean(dependencies.tailwindcss ||
+        dependencies["@tailwindcss/postcss"] ||
+        dependencies["@tailwindcss/vite"]);
+    const detectedPm = await detect({ cwd });
+    const packageManager = detectedPm ?? "npm";
+    return {
+        framework,
+        typescript: hasTsConfig,
+        tailwind: hasTailwind,
+        packageManager,
+        srcDir: hasSrcDir,
+        appDir: framework === "next" && hasAppDir && !hasPagesDir,
+        hasComponents: hasComponentsDir,
+    };
+}
+export async function validateProject(cwd, projectInfo) {
+    const errors = [];
+    const warnings = [];
+    const packageJson = await readPackageJson(cwd);
+    const dependencies = collectDependencies(packageJson);
+    if (!dependencies.react) {
+        const supportNote = projectInfo.framework === "unknown"
+            ? "trix-ui init supports React-based projects only (React, Next.js, Vite (React))."
+            : "React is required for trix-ui init.";
+        errors.push(`Project does not meet requirements: missing dependency \"react\". ${supportNote}`);
+    }
+    if (dependencies.react && !dependencies["react-dom"]) {
+        errors.push("Project does not meet requirements: missing dependency \"react-dom\".");
+    }
+    if (projectInfo.typescript && !dependencies["@types/react"]) {
+        warnings.push("@types/react is recommended for TypeScript projects.");
+    }
+    if (!projectInfo.typescript) {
+        warnings.push("TypeScript is not detected. TypeScript is recommended for better type safety.");
+    }
+    if (projectInfo.framework === "next" && !projectInfo.appDir) {
+        warnings.push("Next.js Pages Router detected. App Router is recommended for new projects.");
+    }
+    if (projectInfo.framework === "unknown") {
+        warnings.push("Could not detect framework. Manual configuration may be required.");
+    }
+    return {
+        valid: errors.length === 0,
+        errors,
+        warnings,
+    };
+}
+//# sourceMappingURL=project.js.map

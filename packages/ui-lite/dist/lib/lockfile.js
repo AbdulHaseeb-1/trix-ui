@@ -1,0 +1,174 @@
+import path from "node:path";
+import { fileExists, readJsonFile, writeJsonFile } from "./fs.js";
+const LOCKFILE_VERSION = 1;
+const LOCKFILE_DIRNAME = ".ui";
+const LOCKFILE_FILENAME = "lock.json";
+const LEGACY_LOCKFILE_FILENAME = "trix-ui.lock.json";
+/**
+ * Get the lockfile path
+ */
+export function resolveLockfilePath(cwd) {
+    return path.join(cwd, LOCKFILE_DIRNAME, LOCKFILE_FILENAME);
+}
+function resolveLegacyLockfilePath(cwd) {
+    return path.join(cwd, LEGACY_LOCKFILE_FILENAME);
+}
+/**
+ * Check if lockfile exists
+ */
+export async function lockfileExists(cwd) {
+    const currentPath = resolveLockfilePath(cwd);
+    if (await fileExists(currentPath)) {
+        return true;
+    }
+    return fileExists(resolveLegacyLockfilePath(cwd));
+}
+/**
+ * Create an empty lockfile
+ */
+export function createEmptyLockfile() {
+    return {
+        version: LOCKFILE_VERSION,
+        components: {},
+        sections: {},
+        wrappers: {},
+        composites: {},
+        updatedAt: new Date().toISOString(),
+    };
+}
+/**
+ * Load lockfile from disk
+ */
+export async function loadLockfile(cwd) {
+    const lockfilePath = resolveLockfilePath(cwd);
+    let resolvedPath = lockfilePath;
+    if (!(await fileExists(lockfilePath))) {
+        const legacyPath = resolveLegacyLockfilePath(cwd);
+        if (await fileExists(legacyPath)) {
+            resolvedPath = legacyPath;
+        }
+        else {
+            // Return empty lockfile if it doesn't exist
+            return createEmptyLockfile();
+        }
+    }
+    try {
+        const lockfile = await readJsonFile(resolvedPath);
+        // Validate lockfile structure
+        if (typeof lockfile.version !== "number") {
+            throw new Error("Invalid lockfile: missing or invalid 'version' field");
+        }
+        if (lockfile.version > LOCKFILE_VERSION) {
+            throw new Error(`Lockfile version ${lockfile.version} is not supported. ` +
+                `Please update trix-ui to the latest version.`);
+        }
+        // Ensure all required fields exist
+        return {
+            version: lockfile.version,
+            components: lockfile.components || {},
+            sections: lockfile.sections || {},
+            wrappers: lockfile.wrappers || {},
+            composites: lockfile.composites || {},
+            updatedAt: lockfile.updatedAt,
+        };
+    }
+    catch (error) {
+        throw new Error(`Failed to load lockfile: ${error.message}\n` +
+            `The lockfile may be corrupted. Try deleting ${LOCKFILE_DIRNAME}/${LOCKFILE_FILENAME} and running 'trix-ui init' again.`);
+    }
+}
+/**
+ * Save lockfile to disk
+ */
+export async function saveLockfile(cwd, lockfile) {
+    const lockfilePath = resolveLockfilePath(cwd);
+    // Update timestamp
+    lockfile.updatedAt = new Date().toISOString();
+    try {
+        await writeJsonFile(lockfilePath, lockfile, true);
+    }
+    catch (error) {
+        throw new Error(`Failed to save lockfile: ${error.message}`);
+    }
+}
+/**
+ * Add component to lockfile
+ */
+export async function addComponentToLockfile(cwd, type, name, component) {
+    const lockfile = await loadLockfile(cwd);
+    lockfile[type][name] = {
+        ...component,
+        installedAt: new Date().toISOString(),
+    };
+    await saveLockfile(cwd, lockfile);
+}
+/**
+ * Remove component from lockfile
+ */
+export async function removeComponentFromLockfile(cwd, type, name) {
+    const lockfile = await loadLockfile(cwd);
+    delete lockfile[type][name];
+    await saveLockfile(cwd, lockfile);
+}
+/**
+ * Check if component is installed
+ */
+export async function isComponentInstalled(cwd, type, name) {
+    const lockfile = await loadLockfile(cwd);
+    return name in lockfile[type];
+}
+/**
+ * Get installed component info
+ */
+export async function getInstalledComponent(cwd, type, name) {
+    const lockfile = await loadLockfile(cwd);
+    return lockfile[type][name] || null;
+}
+/**
+ * List all installed components
+ */
+export async function listInstalledComponents(cwd, type) {
+    const lockfile = await loadLockfile(cwd);
+    if (type) {
+        return lockfile[type];
+    }
+    // Return all types combined
+    return {
+        ...lockfile.components,
+        ...lockfile.sections,
+        ...lockfile.wrappers,
+        ...lockfile.composites,
+    };
+}
+/**
+ * Validate lockfile integrity
+ */
+export async function validateLockfile(cwd, config) {
+    const errors = [];
+    const warnings = [];
+    try {
+        const lockfile = await loadLockfile(cwd);
+        // Check version compatibility
+        if (lockfile.version > LOCKFILE_VERSION) {
+            errors.push(`Lockfile version ${lockfile.version} is newer than supported version ${LOCKFILE_VERSION}`);
+        }
+        // Verify installed files exist
+        for (const [name, component] of Object.entries(lockfile.components)) {
+            for (const file of component.files || []) {
+                const filePath = path.join(cwd, config.paths.components, file);
+                if (!(await fileExists(filePath))) {
+                    warnings.push(`Component '${name}' file missing: ${file}`);
+                }
+            }
+        }
+    }
+    catch (error) {
+        errors.push(error.message);
+    }
+    return {
+        valid: errors.length === 0,
+        errors,
+        warnings,
+    };
+}
+//# sourceMappingURL=lockfile.js.map

@@ -1,0 +1,67 @@
+{
+  "name": "trix-ui",
+  "version": "0.2.1",
+  "description": "Lite UI CLI, registry tooling, and templates.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema/index.d.ts",
+      "default": "./dist/schema/index.js"
+    },
+    "./icons": {
+      "types": "./dist/icons/index.d.ts",
+      "default": "./dist/icons/index.js"
+    },
+    "./utils": {
+      "types": "./dist/utils/index.d.ts",
+      "default": "./dist/utils/index.js"
+    }
+  },
+  "bin": {
+    "ui": "dist/index.js",
+    "trix-ui": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "registry",
+    "templates",
+    "tailwind.css",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "node --enable-source-maps --import tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pub:beta": "pnpm build && pnpm publish --no-git-checks --access public --tag beta",
+    "pub:release": "pnpm build && pnpm publish --access public",
+    "test": "pnpm build && node dist/index.js",
+    "test:add": "vitest"
+  },
+  "dependencies": {
+    "@antfu/ni": "^28.2.0",
+    "chalk": "^5.6.2",
+    "commander": "^14.0.2",
+    "eslint-plugin-tailwindcss": "3.18.2",
+    "execa": "^9.6.1",
+    "kleur": "^4.1.5",
+    "ora": "^9.1.0",
+    "pino": "^10.2.1",
+    "pino-pretty": "^13.1.3",
+    "postcss": "^8.5.6",
+    "postcss-selector-parser": "^7.1.1",
+    "prompts": "^2.4.2",
+    "ts-morph": "^27.0.2",
+    "zod": "^4.3.5"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.9",
+    "@types/prompts": "^2.4.9",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://trix-ui.com/schema.json",
+  "typescript": true,
+  "tailwind": true,
+  "framework": "next",
+  "barrel": false,
+  "registry": {
+    "type": "bundled"
+  },
+  "paths": {
+    "components": "components\\ui",
+    "sections": "components\\sections",
+    "wrappers": "components\\wrappers",
+    "composites": "components\\composites",
+    "utils": "lib\\utils.ts",
+    "styles": "globals.css"
+  }
+}

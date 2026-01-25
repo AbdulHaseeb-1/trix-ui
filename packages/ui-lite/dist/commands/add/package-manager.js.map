@@ -1,0 +1,1 @@
+{"version":3,"file":"package-manager.js","sourceRoot":"","sources":["../../../src/commands/add/package-manager.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,MAAM,EAAE,MAAM,WAAW,CAAA;AAElC,MAAM,CAAC,KAAK,UAAU,oBAAoB,CAAC,GAAW;IACpD,OAAO,CAAC,MAAM,MAAM,CAAC,EAAE,GAAG,EAAE,CAAC,CAAC,IAAI,KAAK,CAAA;AACzC,CAAC"}

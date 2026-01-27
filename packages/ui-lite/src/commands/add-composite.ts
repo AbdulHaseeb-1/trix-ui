@@ -137,6 +137,15 @@ export const addCompositeCommand = new Command("add-composite")
       )
       spinner?.stop()
 
+      if (analysis.missingDependencies.length > 0) {
+        logger.error("Registry is missing required component dependencies:")
+        analysis.missingDependencies.forEach((name) =>
+          logger.error(`  \u0007 ${name}`)
+        )
+        process.exit(1)
+        return
+      }
+
       if (shouldLog) {
         displayInstallationPlan(analysis, options, COMPOSITE_LABELS)
       }

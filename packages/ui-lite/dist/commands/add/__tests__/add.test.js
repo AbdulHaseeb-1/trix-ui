@@ -37,8 +37,11 @@ describe("add command", () => {
         });
         analyzeDependencies.mockReturnValue({
             components: ["button"],
+            dependencies: new Set(),
+            npmDependencies: new Set(),
             conflicts: [],
-            totalToInstall: 1
+            totalToInstall: 1,
+            missingDependencies: []
         });
         installComponents.mockResolvedValue({
             installed: ["button"],
@@ -61,8 +64,11 @@ describe("add command", () => {
         });
         analyzeDependencies.mockReturnValue({
             components: ["button", "card"],
+            dependencies: new Set(),
+            npmDependencies: new Set(),
             conflicts: [],
-            totalToInstall: 2
+            totalToInstall: 2,
+            missingDependencies: []
         });
         installComponents.mockResolvedValue({
             installed: ["button", "card"],
@@ -84,8 +90,11 @@ describe("add command", () => {
         });
         analyzeDependencies.mockReturnValue({
             components: ["button"],
+            dependencies: new Set(),
+            npmDependencies: new Set(),
             conflicts: ["button"],
-            totalToInstall: 0
+            totalToInstall: 0,
+            missingDependencies: []
         });
         installComponents.mockResolvedValue({
             installed: ["button"],
@@ -114,8 +123,11 @@ describe("add command", () => {
         });
         analyzeDependencies.mockReturnValue({
             components: ["hbutton"],
+            dependencies: new Set(),
+            npmDependencies: new Set(),
             conflicts: [],
-            totalToInstall: 1
+            totalToInstall: 1,
+            missingDependencies: []
         });
         installComponents.mockResolvedValue({
             installed: [],

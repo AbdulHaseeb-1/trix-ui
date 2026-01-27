@@ -88,6 +88,12 @@ export const addWrapperCommand = new Command("add-wrapper")
         spinner?.start("Analyzing dependencies...");
         const analysis = analyzeEntryDependencies(validation.valid, availableWrappers, registry, lockfile, "wrappers");
         spinner?.stop();
+        if (analysis.missingDependencies.length > 0) {
+            logger.error("Registry is missing required component dependencies:");
+            analysis.missingDependencies.forEach((name) => logger.error(`  \u0007 ${name}`));
+            process.exit(1);
+            return;
+        }
         if (shouldLog) {
             displayInstallationPlan(analysis, options, WRAPPER_LABELS);
         }

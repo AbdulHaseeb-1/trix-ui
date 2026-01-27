@@ -261,7 +261,7 @@ export const TelemetryWrap = React.forwardRef<AnyEl, TelemetryWrapProps>(
     forwardedRef
   ) => {
     const Comp = asChild ? Slot : "div";
-    const { track: trackEvent, enabled } = useTelemetry();
+    const { track: trackEvent, enabled, sessionId } = useTelemetry();
 
     const internalRef = React.useRef<AnyEl | null>(null);
     const ref = composeRefs(forwardedRef, internalRef);
@@ -309,12 +309,12 @@ export const TelemetryWrap = React.forwardRef<AnyEl, TelemetryWrapProps>(
         if (onEvent) {
           const resolved: TelemetryEvent = {
             ...ev,
-            sessionId: (useTelemetry() as any).sessionId ?? "unknown",
+            sessionId: sessionId ?? "unknown",
           };
           onEvent(resolved);
         }
       },
-      [disabled, enabled, eventKey, meta, onEvent, trackEvent]
+      [disabled, enabled, eventKey, meta, onEvent, sessionId, trackEvent]
     );
 
     // ---------- VIEW + VISIBLE TIME ----------
@@ -399,15 +399,14 @@ export const TelemetryWrap = React.forwardRef<AnyEl, TelemetryWrapProps>(
           if (ms > 0) emit("visible_time", { ms });
         }
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       disabled,
       enabled,
       opts,
-      eventKey,
       viewOnce,
       viewThreshold,
       viewMinMs,
+      emit,
     ]);
 
     // ---------- CLICK + RAGE CLICK ----------

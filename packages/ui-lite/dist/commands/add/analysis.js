@@ -10,6 +10,7 @@ export function analyzeDependencies(components, registry, lockfile) {
     const allComponents = new Set(components);
     const dependencies = new Set();
     const npmDependencies = new Set();
+    const missingDependencies = new Set();
     const visited = new Set();
     const resolveDependencies = (componentName) => {
         if (visited.has(componentName)) {
@@ -18,6 +19,9 @@ export function analyzeDependencies(components, registry, lockfile) {
         visited.add(componentName);
         const entry = componentMap.get(componentName);
         if (!entry) {
+            missingDependencies.add(componentName);
+            allComponents.delete(componentName);
+            dependencies.delete(componentName);
             return;
         }
         for (const dep of collectLocalDependencies(entry)) {
@@ -46,7 +50,8 @@ export function analyzeDependencies(components, registry, lockfile) {
         dependencies,
         npmDependencies,
         conflicts,
-        totalToInstall
+        totalToInstall,
+        missingDependencies: Array.from(missingDependencies).sort()
     };
 }
 //# sourceMappingURL=analysis.js.map

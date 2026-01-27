@@ -20,6 +20,7 @@ export function analyzeDependencies(
   const allComponents = new Set<string>(components)
   const dependencies = new Set<string>()
   const npmDependencies = new Set<string>()
+  const missingDependencies = new Set<string>()
 
   const visited = new Set<string>()
 
@@ -31,6 +32,9 @@ export function analyzeDependencies(
 
     const entry = componentMap.get(componentName)
     if (!entry) {
+      missingDependencies.add(componentName)
+      allComponents.delete(componentName)
+      dependencies.delete(componentName)
       return
     }
 
@@ -65,6 +69,7 @@ export function analyzeDependencies(
     dependencies,
     npmDependencies,
     conflicts,
-    totalToInstall
+    totalToInstall,
+    missingDependencies: Array.from(missingDependencies).sort()
   }
 }

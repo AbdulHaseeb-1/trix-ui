@@ -23,6 +23,7 @@ export interface EntryDependencyAnalysis {
   conflicts: string[]
   totalTargets: number
   totalToInstall: number
+  missingDependencies: string[]
 }
 
 export interface EntryInstallResult {
@@ -133,7 +134,8 @@ export function analyzeEntryDependencies(
           dependencies: new Set<string>(),
           npmDependencies: new Set<string>(),
           conflicts: [],
-          totalToInstall: 0
+          totalToInstall: 0,
+          missingDependencies: []
         }
 
   componentAnalysis.npmDependencies.forEach((dep) => npmDependencies.add(dep))
@@ -155,7 +157,8 @@ export function analyzeEntryDependencies(
     npmDependencies,
     conflicts: Array.from(conflicts),
     totalTargets,
-    totalToInstall
+    totalToInstall,
+    missingDependencies: componentAnalysis.missingDependencies
   }
 }
 
@@ -201,6 +204,15 @@ export function displayInstallationPlan(
     )
     console.log(
       chalk.gray(`  ${Array.from(analysis.npmDependencies).join(", ")}`)
+    )
+  }
+
+  if (analysis.missingDependencies.length > 0) {
+    console.log(
+      `${chalk.red("Missing registry dependencies:")} ${chalk.white(analysis.missingDependencies.length)}`
+    )
+    console.log(
+      chalk.gray(`  ${analysis.missingDependencies.join(", ")}`)
     )
   }
 

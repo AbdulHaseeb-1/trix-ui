@@ -25,6 +25,7 @@ export interface DependencyAnalysis {
     npmDependencies: Set<string>;
     conflicts: string[];
     totalToInstall: number;
+    missingDependencies: string[];
 }
 export type AddConfig = TrixUIConfig & {
     typescript?: boolean;

@@ -65,7 +65,8 @@ export function analyzeEntryDependencies(names, entries, registry, lockfile, loc
             dependencies: new Set(),
             npmDependencies: new Set(),
             conflicts: [],
-            totalToInstall: 0
+            totalToInstall: 0,
+            missingDependencies: []
         };
     componentAnalysis.npmDependencies.forEach((dep) => npmDependencies.add(dep));
     const entryConflicts = names.filter((entryName) => lockfile[lockKey][entryName]);
@@ -82,7 +83,8 @@ export function analyzeEntryDependencies(names, entries, registry, lockfile, loc
         npmDependencies,
         conflicts: Array.from(conflicts),
         totalTargets,
-        totalToInstall
+        totalToInstall,
+        missingDependencies: componentAnalysis.missingDependencies
     };
 }
 export async function confirmOverwrite(entryPlural) {
@@ -106,6 +108,10 @@ export function displayInstallationPlan(analysis, options, labels) {
     if (analysis.npmDependencies.size > 0) {
         console.log(`${chalk.cyan("NPM packages required:")} ${chalk.white(analysis.npmDependencies.size)}`);
         console.log(chalk.gray(`  ${Array.from(analysis.npmDependencies).join(", ")}`));
+    }
+    if (analysis.missingDependencies.length > 0) {
+        console.log(`${chalk.red("Missing registry dependencies:")} ${chalk.white(analysis.missingDependencies.length)}`);
+        console.log(chalk.gray(`  ${analysis.missingDependencies.join(", ")}`));
     }
     if (analysis.conflicts.length > 0 && !options.force) {
         console.log(`${chalk.yellow("Conflicts detected:")} ${chalk.white(analysis.conflicts.length)}`);

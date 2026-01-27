@@ -15,6 +15,10 @@ export function displayInstallationPlan(analysis, options) {
         console.log(`${chalk.cyan("NPM packages required:")} ${chalk.white(analysis.npmDependencies.size)}`);
         console.log(chalk.gray(`  ${Array.from(analysis.npmDependencies).join(", ")}`));
     }
+    if (analysis.missingDependencies.length > 0) {
+        console.log(`${chalk.red("Missing registry dependencies:")} ${chalk.white(analysis.missingDependencies.length)}`);
+        console.log(chalk.gray(`  ${analysis.missingDependencies.join(", ")}`));
+    }
     if (analysis.conflicts.length > 0 && !options.force) {
         console.log(`${chalk.yellow("Conflicts detected:")} ${chalk.white(analysis.conflicts.length)}`);
         console.log(chalk.gray(`  ${analysis.conflicts.join(", ")}`));

@@ -14,6 +14,7 @@ export interface EntryDependencyAnalysis {
     conflicts: string[];
     totalTargets: number;
     totalToInstall: number;
+    missingDependencies: string[];
 }
 export interface EntryInstallResult {
     installed: string[];

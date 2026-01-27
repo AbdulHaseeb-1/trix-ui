@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "name": "button",
+      "description": "Button with variants and focus ring.",
+      "files": [
+        {
+          "source": "components/ui/button.tsx",
+          "target": "{{components}}/button.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "input",
+      "description": "Text input with consistent focus styles.",
+      "files": [
+        {
+          "source": "components/ui/input.tsx",
+          "target": "{{components}}/input.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "textarea",
+      "description": "Textarea with consistent focus styles.",
+      "files": [
+        {
+          "source": "components/ui/textarea.tsx",
+          "target": "{{components}}/textarea.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "select",
+      "description": "Native select styled for Tailwind.",
+      "files": [
+        {
+          "source": "components/ui/select.tsx",
+          "target": "{{components}}/select.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "checkbox",
+      "description": "Accessible checkbox built on Radix.",
+      "files": [
+        {
+          "source": "components/ui/checkbox.tsx",
+          "target": "{{components}}/checkbox.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": [
+          "@radix-ui/react-checkbox",
+          "clsx",
+          "tailwind-merge"
+        ]
+      }
+    },
+    {
+      "name": "switch",
+      "description": "Accessible switch built on Radix.",
+      "files": [
+        {
+          "source": "components/ui/switch.tsx",
+          "target": "{{components}}/switch.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["@radix-ui/react-switch", "clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "card",
+      "description": "Card container with header/content/footer.",
+      "files": [
+        {
+          "source": "components/ui/card.tsx",
+          "target": "{{components}}/card.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "badge",
+      "description": "Badge with variants.",
+      "files": [
+        {
+          "source": "components/ui/badge.tsx",
+          "target": "{{components}}/badge.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "dialog",
+      "description": "Dialog using Radix primitives.",
+      "files": [
+        {
+          "source": "components/ui/dialog.tsx",
+          "target": "{{components}}/dialog.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["@radix-ui/react-dialog", "clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "dropdown",
+      "description": "Dropdown menu using Radix primitives.",
+      "files": [
+        {
+          "source": "components/ui/dropdown.tsx",
+          "target": "{{components}}/dropdown.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": [
+          "@radix-ui/react-dropdown-menu",
+          "clsx",
+          "tailwind-merge"
+        ]
+      }
+    },
+    {
+      "name": "tabs",
+      "description": "Tabs using Radix primitives.",
+      "files": [
+        {
+          "source": "components/ui/tabs.tsx",
+          "target": "{{components}}/tabs.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["@radix-ui/react-tabs", "clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "toast",
+      "description": "Toast primitives using Radix.",
+      "files": [
+        {
+          "source": "components/ui/toast.tsx",
+          "target": "{{components}}/toast.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["@radix-ui/react-toast", "clsx", "tailwind-merge"]
+      }
+    }
+  ],
+  "sections": [
+    {
+      "name": "hero",
+      "description": "Hero section with headline, bullets, and CTAs.",
+      "files": [
+        {
+          "source": "sections/hero.tsx",
+          "target": "{{sections}}/hero.tsx"
+        }
+      ],
+      "dependencies": {
+        "local": ["badge", "button"]
+      }
+    },
+    {
+      "name": "feature-grid",
+      "description": "Feature grid with cards and headline copy.",
+      "files": [
+        {
+          "source": "sections/feature-grid.tsx",
+          "target": "{{sections}}/feature-grid.tsx"
+        }
+      ],
+      "dependencies": {
+        "local": ["badge", "card"]
+      }
+    },
+    {
+      "name": "cta",
+      "description": "Call-to-action block with headline and buttons.",
+      "files": [
+        {
+          "source": "sections/cta.tsx",
+          "target": "{{sections}}/cta.tsx"
+        }
+      ],
+      "dependencies": {
+        "local": ["button"]
+      }
+    }
+  ],
+  "wrappers": [
+    {
+      "name": "glow-wrapper",
+      "description": "Glow effect wrapper for highlighting key components.",
+      "files": [
+        {
+          "source": "wrappers/glow-wrapper.tsx",
+          "target": "{{wrappers}}/glow-wrapper.tsx"
+        }
+      ]
+    },
+    {
+      "name": "lift-wrapper",
+      "description": "Hover lift wrapper for subtle depth on interaction.",
+      "files": [
+        {
+          "source": "wrappers/lift-wrapper.tsx",
+          "target": "{{wrappers}}/lift-wrapper.tsx"
+        }
+      ]
+    },
+    {
+      "name": "border-wrapper",
+      "description": "Gradient border wrapper for featured content blocks.",
+      "files": [
+        {
+          "source": "wrappers/border-wrapper.tsx",
+          "target": "{{wrappers}}/border-wrapper.tsx"
+        }
+      ]
+    }
+  ],
+  "composites": []
+}

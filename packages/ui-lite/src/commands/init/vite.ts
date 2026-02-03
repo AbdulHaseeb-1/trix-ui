@@ -31,14 +31,16 @@ export async function ensureViteAliasSupport(
     }
 
     const content = await fs.readFile(configPath, "utf-8")
-    if (content.includes("vite-tsconfig-paths")) {
+    if (content.includes("tsconfigPaths(")) {
       return
     }
 
     const isCommonJs =
       configPath.endsWith(".cjs") || /module\.exports/.test(content)
 
-    const withImport = insertImport(content, isCommonJs)
+    const withImport = content.includes("vite-tsconfig-paths")
+      ? content
+      : insertImport(content, isCommonJs)
     const withPlugin = insertPlugin(withImport)
 
     if (withPlugin === content) {
@@ -107,13 +109,40 @@ function insertPlugin(content: string): string {
     return content.replace(pluginsRegex, (match) => `${match}tsconfigPaths(), `)
   }
 
-  const defineConfigIndex = content.indexOf("defineConfig")
-  if (defineConfigIndex === -1) {
-    return content
+  const directDefineConfig = /defineConfig\s*\(\s*\{/.exec(content)
+  if (directDefineConfig) {
+    const braceIndex =
+      directDefineConfig.index +
+      directDefineConfig[0].lastIndexOf("{")
+    return insertPluginsAt(content, braceIndex)
   }
 
-  const braceIndex = content.indexOf("{", defineConfigIndex)
-  if (braceIndex === -1) {
+  const arrowDefineConfig = /defineConfig[\s\S]*?=>\s*\(\s*\{/.exec(content)
+  if (arrowDefineConfig) {
+    const braceIndex =
+      arrowDefineConfig.index + arrowDefineConfig[0].lastIndexOf("{")
+    return insertPluginsAt(content, braceIndex)
+  }
+
+  const exportDefault = /export\s+default\s+\{/.exec(content)
+  if (exportDefault) {
+    const braceIndex =
+      exportDefault.index + exportDefault[0].lastIndexOf("{")
+    return insertPluginsAt(content, braceIndex)
+  }
+
+  const moduleExports = /module\.exports\s*=\s*\{/.exec(content)
+  if (moduleExports) {
+    const braceIndex =
+      moduleExports.index + moduleExports[0].lastIndexOf("{")
+    return insertPluginsAt(content, braceIndex)
+  }
+
+  return content
+}
+
+function insertPluginsAt(content: string, braceIndex: number): string {
+  if (braceIndex < 0 || braceIndex >= content.length) {
     return content
   }
 

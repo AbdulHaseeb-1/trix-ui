@@ -167,6 +167,7 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
     const [uploadedFile, setUploadedFile] = React.useState<File | null>(null);
     const [currentTimeSec, setCurrentTimeSec] = React.useState(0);
     const [durationSec, setDurationSec] = React.useState(0);
+    const [playbackError, setPlaybackError] = React.useState<string | null>(null);
     const audioRef = React.useRef<HTMLAudioElement | null>(null);
     const shuffleHistoryRef = React.useRef<number[]>([]);
 
@@ -190,12 +191,20 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
     const uploadedFileUrl = useObjectUrl(uploadedFile ?? undefined);
     const resolvedSrc = propFileUrl ?? uploadedFileUrl ?? activeTrack.src;
     const isPlayable = Boolean(resolvedSrc);
+    const hasExplicitSource =
+      Boolean(audioSrc) ||
+      Boolean(audioFile) ||
+      Boolean(uploadedFile) ||
+      Boolean(playlist.length && activeTrack.src);
+    const missingSourceMessage =
+      !resolvedSrc && hasExplicitSource ? "Audio file not found." : null;
 
     const derivedProgress =
       durationSec > 0 ? clamp((currentTimeSec / durationSec) * 100, 0, 100) : 0;
     const pct = clamp(progress ?? derivedProgress, 0, 100);
     const resolvedCurrentTime = currentTime ?? formatTime(currentTimeSec);
     const resolvedTotalTime = totalTime ?? formatTime(durationSec);
+    const errorMessage = playbackError ?? missingSourceMessage;
 
     const requestPlay = React.useCallback(
       async (nextPlaying: boolean): Promise<void> => {
@@ -214,11 +223,16 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
           if (isPlaying === undefined) {
             setInternalPlaying(false);
           }
+          setPlaybackError("Audio file is not playable.");
           onPlayStateChange?.(false);
         }
       },
       [isPlaying, onPlayStateChange, resolvedSrc]
     );
+
+    React.useEffect(() => {
+      setPlaybackError(null);
+    }, [resolvedSrc]);
 
     React.useEffect(() => {
       const audio = audioRef.current;
@@ -430,6 +444,14 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
           onLoadedMetadata={(event) => {
             const audio = event.currentTarget;
             setDurationSec(audio.duration || 0);
+            setPlaybackError(null);
+          }}
+          onError={() => {
+            setPlaybackError("Audio file is not playable.");
+            if (isPlaying === undefined) {
+              setInternalPlaying(false);
+            }
+            onPlayStateChange?.(false);
           }}
           onEnded={handleEnded}
         />
@@ -502,6 +524,9 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
           <span>{resolvedCurrentTime}</span>
           <span>{resolvedTotalTime}</span>
         </div>
+        {errorMessage ? (
+          <p className="mb-3 text-xs text-rose-500">{errorMessage}</p>
+        ) : null}
 
         {/* Controls */}
         <div className={cn("flex justify-between items-center mt-auto px-2", controlsClassName)}>

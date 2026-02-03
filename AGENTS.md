@@ -4,7 +4,6 @@
 
 **THIS DOCUMENT DEFINES THE PROFESSIONAL STANDARDS AND STRUCTURAL REQUIREMENTS FOR ALL AGENT OPERATIONS. EVERY DECISION MUST BE DELIBERATE, EVERY LINE OF CODE PURPOSEFUL.**
 
----
 
 ## MANDATORY CODING STANDARDS
 
@@ -22,25 +21,7 @@ All code must adhere to the following:
 - **Input validation** - Validate all external data at system boundaries
 - **Return type guarantees** - Every function must have explicit return types
 
-### CODE ORGANIZATION
-```
-project/
-├── src/
-│   ├── core/           # Core business logic
-│   ├── services/       # Service layer
-│   ├── models/         # Data models and types
-│   ├── utils/          # Utility functions
-│   ├── config/         # Configuration management
-│   └── interfaces/     # Type definitions and contracts
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── e2e/
-├── docs/
-└── scripts/
-```
 
----
 
 ## DECISION-MAKING FRAMEWORK
 

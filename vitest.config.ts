@@ -5,6 +5,8 @@ export default defineConfig({
     environment: "node",
     globals: true,
     restoreMocks: true,
-    clearMocks: true
+    clearMocks: true,
+    // Avoid running compiled output tests.
+    exclude: ["**/dist/**", "**/node_modules/**", "**/.turbo/**"]
   }
 });

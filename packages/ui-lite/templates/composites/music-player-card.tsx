@@ -30,6 +30,9 @@ export type MusicPlayerCardProps = {
   /** Optional File object for local playback */
   audioFile?: File;
 
+  /** Optional list of local files for playlist playback */
+  audioFiles?: File[];
+
   /** Initial index when using tracks (default 0) */
   initialTrackIndex?: number;
 
@@ -55,6 +58,7 @@ export type MusicPlayerCardProps = {
   onPlayStateChange?: (playing: boolean) => void;
   onTrackChange?: (track: MusicTrack, index: number) => void;
   onFileSelect?: (file: File) => void;
+  onFilesSelect?: (files: File[]) => void;
 
   /** Toggle states */
   isPlaying?: boolean;
@@ -86,24 +90,30 @@ function formatTime(value: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-function useObjectUrl(file?: File): string | null {
-  const [url, setUrl] = React.useState<string | null>(null);
+function useObjectUrls(files: File[]): string[] {
+  const [urls, setUrls] = React.useState<string[]>([]);
 
   React.useEffect(() => {
-    if (!file) {
-      setUrl(null);
+    if (!files.length) {
+      setUrls([]);
       return undefined;
     }
 
-    const nextUrl = URL.createObjectURL(file);
-    setUrl(nextUrl);
+    const nextUrls = files.map((file) => URL.createObjectURL(file));
+    setUrls(nextUrls);
 
     return () => {
-      URL.revokeObjectURL(nextUrl);
+      nextUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [file]);
+  }, [files]);
 
-  return url;
+  return urls;
+}
+
+function getFileTitle(file: File): string {
+  const name = file.name?.trim() || "Untitled";
+  const trimmed = name.replace(/\.[^/.]+$/, "");
+  return trimmed || name;
 }
 
 const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProps>(
@@ -116,6 +126,7 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
       audioSrc,
       tracks,
       audioFile,
+      audioFiles,
       initialTrackIndex = 0,
       autoPlay = false,
       showFileInput = false,
@@ -135,6 +146,7 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
       onPlayStateChange,
       onTrackChange,
       onFileSelect,
+      onFilesSelect,
 
       isPlaying,
       isShuffleOn,
@@ -164,7 +176,7 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
     const [trackIndex, setTrackIndex] = React.useState(
       clamp(initialTrackIndex, 0, Math.max((tracks?.length ?? 1) - 1, 0))
     );
-    const [uploadedFile, setUploadedFile] = React.useState<File | null>(null);
+    const [uploadedFiles, setUploadedFiles] = React.useState<File[]>([]);
     const [currentTimeSec, setCurrentTimeSec] = React.useState(0);
     const [durationSec, setDurationSec] = React.useState(0);
     const [playbackError, setPlaybackError] = React.useState<string | null>(null);
@@ -175,7 +187,25 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
     const isRepeat = isRepeatOn ?? internalRepeat;
     const playing = isPlaying ?? internalPlaying;
 
-    const playlist = tracks?.length ? tracks : [];
+    const fileList = React.useMemo<File[]>(() => {
+      if (audioFiles?.length) return audioFiles;
+      if (uploadedFiles.length) return uploadedFiles;
+      if (audioFile) return [audioFile];
+      return [];
+    }, [audioFile, audioFiles, uploadedFiles]);
+
+    const fileUrls = useObjectUrls(fileList);
+    const fileTracks = React.useMemo<MusicTrack[]>(() => {
+      if (!fileList.length) return [];
+      return fileList.map((file, index) => ({
+        src: fileUrls[index] ?? "",
+        title: getFileTitle(file),
+        subtitle: "Local file",
+        imageSrc,
+      }));
+    }, [fileList, fileUrls, imageSrc]);
+
+    const playlist = fileTracks.length ? fileTracks : tracks?.length ? tracks : [];
     const fallbackTrack: MusicTrack = {
       src: audioSrc ?? "",
       title,
@@ -187,17 +217,17 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
       ? playlist[clamp(trackIndex, 0, playlist.length - 1)]
       : fallbackTrack;
 
-    const propFileUrl = useObjectUrl(audioFile);
-    const uploadedFileUrl = useObjectUrl(uploadedFile ?? undefined);
-    const resolvedSrc = propFileUrl ?? uploadedFileUrl ?? activeTrack.src;
+    const resolvedSrc = activeTrack.src;
     const isPlayable = Boolean(resolvedSrc);
     const hasExplicitSource =
       Boolean(audioSrc) ||
       Boolean(audioFile) ||
-      Boolean(uploadedFile) ||
+      Boolean(fileList.length) ||
       Boolean(playlist.length && activeTrack.src);
     const missingSourceMessage =
-      !resolvedSrc && hasExplicitSource ? "Audio file not found." : null;
+      !resolvedSrc && hasExplicitSource && fileList.length === 0
+        ? "Audio file not found."
+        : null;
 
     const derivedProgress =
       durationSec > 0 ? clamp((currentTimeSec / durationSec) * 100, 0, 100) : 0;
@@ -413,14 +443,17 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
     };
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      setUploadedFile(file);
-      onFileSelect?.(file);
+      const files = Array.from(event.target.files ?? []);
+      if (!files.length) return;
+      setUploadedFiles(files);
+      setTrackIndex(0);
+      onFileSelect?.(files[0]);
+      onFilesSelect?.(files);
       if (isPlaying === undefined) {
         setInternalPlaying(true);
       }
       onPlayStateChange?.(true);
+      event.currentTarget.value = "";
     };
 
     return (
@@ -482,6 +515,7 @@ const MusicPlayerCardBase = React.forwardRef<HTMLDivElement, MusicPlayerCardProp
             <input
               type="file"
               accept="audio/*"
+              multiple
               className="sr-only"
               onChange={handleFileChange}
             />

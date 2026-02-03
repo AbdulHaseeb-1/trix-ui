@@ -31,27 +31,34 @@ export async function ensureViteAliasSupport(
     }
 
     const content = await fs.readFile(configPath, "utf-8")
-    if (content.includes("tsconfigPaths(")) {
-      return
-    }
 
     const isCommonJs =
       configPath.endsWith(".cjs") || /module\.exports/.test(content)
 
-    const withImport = content.includes("vite-tsconfig-paths")
-      ? content
-      : insertImport(content, isCommonJs)
-    const withPlugin = insertPlugin(withImport)
+    let next = content
+    const needsPlugin = !next.includes("tsconfigPaths(")
+    if (needsPlugin) {
+      const withImport = next.includes("vite-tsconfig-paths")
+        ? next
+        : insertImport(next, isCommonJs)
+      const withPlugin = insertPlugin(withImport)
+      if (withPlugin === next) {
+        logger.warn(
+          { configPath },
+          "Unable to auto-inject vite-tsconfig-paths. Please add it manually."
+        )
+      } else {
+        next = withPlugin
+      }
+    }
 
-    if (withPlugin === content) {
-      logger.warn(
-        { configPath },
-        "Unable to auto-inject vite-tsconfig-paths. Please add it manually."
-      )
+    next = ensureAlias(next, projectInfo, isCommonJs)
+
+    if (next === content) {
       return
     }
 
-    await writeFile(configPath, withPlugin)
+    await writeFile(configPath, next)
   } catch (error) {
     logger.warn(
       { error: (error as Error).message },
@@ -109,46 +116,172 @@ function insertPlugin(content: string): string {
     return content.replace(pluginsRegex, (match) => `${match}tsconfigPaths(), `)
   }
 
-  const directDefineConfig = /defineConfig\s*\(\s*\{/.exec(content)
-  if (directDefineConfig) {
-    const braceIndex =
-      directDefineConfig.index +
-      directDefineConfig[0].lastIndexOf("{")
-    return insertPluginsAt(content, braceIndex)
+  const braceIndex = findConfigObjectBrace(content)
+  if (braceIndex === -1) {
+    return content
   }
 
-  const arrowDefineConfig = /defineConfig[\s\S]*?=>\s*\(\s*\{/.exec(content)
-  if (arrowDefineConfig) {
-    const braceIndex =
-      arrowDefineConfig.index + arrowDefineConfig[0].lastIndexOf("{")
-    return insertPluginsAt(content, braceIndex)
-  }
-
-  const exportDefault = /export\s+default\s+\{/.exec(content)
-  if (exportDefault) {
-    const braceIndex =
-      exportDefault.index + exportDefault[0].lastIndexOf("{")
-    return insertPluginsAt(content, braceIndex)
-  }
-
-  const moduleExports = /module\.exports\s*=\s*\{/.exec(content)
-  if (moduleExports) {
-    const braceIndex =
-      moduleExports.index + moduleExports[0].lastIndexOf("{")
-    return insertPluginsAt(content, braceIndex)
-  }
-
-  return content
+  return insertObjectProperty(content, braceIndex, `\n  plugins: [tsconfigPaths()],`)
 }
 
-function insertPluginsAt(content: string, braceIndex: number): string {
+function insertObjectProperty(
+  content: string,
+  braceIndex: number,
+  insertion: string
+): string {
   if (braceIndex < 0 || braceIndex >= content.length) {
     return content
   }
 
   return (
-    content.slice(0, braceIndex + 1) +
-    `\n  plugins: [tsconfigPaths()],` +
-    content.slice(braceIndex + 1)
+    content.slice(0, braceIndex + 1) + insertion + content.slice(braceIndex + 1)
   )
+}
+
+function ensureAlias(
+  content: string,
+  projectInfo: ProjectInfo,
+  isCommonJs: boolean
+): string {
+  if (hasAtAlias(content)) {
+    return content
+  }
+
+  const aliasRoot = projectInfo.srcDir ? "src" : "."
+  const aliasExpression = isCommonJs
+    ? `path.resolve(__dirname, "${aliasRoot}")`
+    : `fileURLToPath(new URL("${aliasRoot === "." ? "./" : `./${aliasRoot}`}", import.meta.url))`
+
+  let next = content
+
+  if (isCommonJs) {
+    next = ensureCommonJsPathImport(next)
+  } else {
+    next = ensureEsmUrlImport(next)
+  }
+
+  const withAlias = insertAlias(next, aliasExpression)
+  return withAlias
+}
+
+function hasAtAlias(content: string): boolean {
+  if (/(find\s*:\s*['"]@['"])/.test(content)) {
+    return true
+  }
+
+  return /['"]@['"]\s*:/.test(content)
+}
+
+function ensureCommonJsPathImport(content: string): string {
+  if (/require\(["']node:path["']\)/.test(content)) {
+    return content
+  }
+  if (/require\(["']path["']\)/.test(content)) {
+    return content
+  }
+  if (/from\s+["']node:path["']/.test(content)) {
+    return content
+  }
+  if (/from\s+["']path["']/.test(content)) {
+    return content
+  }
+
+  return `const path = require("node:path")\n${content}`
+}
+
+function ensureEsmUrlImport(content: string): string {
+  if (content.includes("fileURLToPath")) {
+    return content
+  }
+
+  const importStatement = `import { fileURLToPath } from "node:url"`
+  return insertImportStatement(content, importStatement)
+}
+
+function insertAlias(content: string, aliasExpression: string): string {
+  const aliasObject = /alias\s*:\s*\{/.exec(content)
+  if (aliasObject) {
+    const insertAt = aliasObject.index + aliasObject[0].length
+    return (
+      content.slice(0, insertAt) +
+      `\n    "@": ${aliasExpression},` +
+      content.slice(insertAt)
+    )
+  }
+
+  const aliasArray = /alias\s*:\s*\[/.exec(content)
+  if (aliasArray) {
+    const insertAt = aliasArray.index + aliasArray[0].length
+    return (
+      content.slice(0, insertAt) +
+      `\n    { find: "@", replacement: ${aliasExpression} },` +
+      content.slice(insertAt)
+    )
+  }
+
+  const resolveObject = /resolve\s*:\s*\{/.exec(content)
+  if (resolveObject) {
+    const insertAt = resolveObject.index + resolveObject[0].length
+    return (
+      content.slice(0, insertAt) +
+      `\n    alias: { "@": ${aliasExpression} },` +
+      content.slice(insertAt)
+    )
+  }
+
+  const braceIndex = findConfigObjectBrace(content)
+  if (braceIndex === -1) {
+    return content
+  }
+
+  return insertObjectProperty(
+    content,
+    braceIndex,
+    `\n  resolve: { alias: { "@": ${aliasExpression} } },`
+  )
+}
+
+function insertImportStatement(content: string, statement: string): string {
+  if (content.includes(statement)) {
+    return content
+  }
+
+  const importRegex = /^import[^\n]*$/gm
+  let lastMatch: RegExpExecArray | null = null
+  let match: RegExpExecArray | null = null
+
+  while ((match = importRegex.exec(content))) {
+    lastMatch = match
+  }
+
+  if (lastMatch) {
+    const insertAt = lastMatch.index + lastMatch[0].length
+    return `${content.slice(0, insertAt)}\n${statement}\n${content.slice(insertAt)}`
+  }
+
+  return `${statement}\n${content}`
+}
+
+function findConfigObjectBrace(content: string): number {
+  const directDefineConfig = /defineConfig\s*\(\s*\{/.exec(content)
+  if (directDefineConfig) {
+    return directDefineConfig.index + directDefineConfig[0].lastIndexOf("{")
+  }
+
+  const arrowDefineConfig = /defineConfig[\s\S]*?=>\s*\(\s*\{/.exec(content)
+  if (arrowDefineConfig) {
+    return arrowDefineConfig.index + arrowDefineConfig[0].lastIndexOf("{")
+  }
+
+  const exportDefault = /export\s+default\s+\{/.exec(content)
+  if (exportDefault) {
+    return exportDefault.index + exportDefault[0].lastIndexOf("{")
+  }
+
+  const moduleExports = /module\.exports\s*=\s*\{/.exec(content)
+  if (moduleExports) {
+    return moduleExports.index + moduleExports[0].lastIndexOf("{")
+  }
+
+  return -1
 }

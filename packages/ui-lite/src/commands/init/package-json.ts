@@ -5,6 +5,7 @@ import { readFile } from "../../lib/fs.js"
 export type PackageJson = {
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
+  type?: string
 }
 
 export async function readPackageJson(cwd: string): Promise<PackageJson> {

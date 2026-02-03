@@ -18,7 +18,7 @@ import {
 } from "../utils/index.js"
 
 const DEFAULT_ITEM_SCHEMA =
-  "https://ui.shadcn.com/schema/registry-item.json"
+  "https://ui.trix.com/schema/registry-item.json"
 
 type BuildOptions = {
   output?: string

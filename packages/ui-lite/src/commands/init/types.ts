@@ -18,6 +18,7 @@ export interface ProjectInfo {
   packageManager: PackageManager 
   srcDir: boolean
   appDir: boolean
+  pagesDir: boolean
   hasComponents: boolean
 }
 

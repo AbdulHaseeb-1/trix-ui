@@ -1,7 +1,8 @@
+import fs from "node:fs/promises"
 import path from "node:path"
 
 import type { TrixUIConfig } from "./config.js"
-import { copyFileSafe, fileExists } from "./fs.js"
+import { copyFileSafe, fileExists, writeFile } from "./fs.js"
 import { type LockfileComponent } from "./lockfile.js"
 import { resolveTargetPath, resolveTemplatePath, toPosix } from "./paths.js"
 import { resolveRegistrySource, type RegistryItem } from "./registry.js"
@@ -68,7 +69,14 @@ export async function installRegistryEntries(
     for (const file of entry.files) {
       const source = resolveTemplatePath(file.source, templatesPath)
       const target = resolveTargetPath(cwd, file.target, config.paths)
-      await copyFileSafe(source, target, Boolean(force))
+
+      if (shouldRewriteAliases(config, file.source)) {
+        const raw = await fs.readFile(source, "utf-8")
+        const rewritten = rewriteAliasImports(raw, target, config, cwd)
+        await writeFile(target, rewritten)
+      } else {
+        await copyFileSafe(source, target, Boolean(force))
+      }
     }
 
     lockEntries[name] = {
@@ -90,4 +98,60 @@ function normalizeLockFiles(cwd: string, files: string[]): string[] {
     const relativePath = path.relative(cwd, filePath)
     return toPosix(relativePath)
   })
+}
+
+function shouldRewriteAliases(
+  config: TrixUIConfig,
+  sourcePath: string
+): boolean {
+  if (config.framework !== "react" && config.framework !== "unknown") {
+    return false
+  }
+
+  const ext = path.extname(sourcePath).toLowerCase()
+  return ext === ".ts" || ext === ".tsx" || ext === ".js" || ext === ".jsx"
+}
+
+function rewriteAliasImports(
+  content: string,
+  targetPath: string,
+  config: TrixUIConfig,
+  cwd: string
+): string {
+  if (!content.includes("@/")) {
+    return content
+  }
+
+  const aliasBase = resolveAliasBase(config, cwd)
+  const targetDir = path.dirname(targetPath)
+
+  const replaceSpecifier = (specifier: string) => {
+    const aliasPath = specifier.replace(/^@\//, "")
+    const absoluteTarget = path.resolve(aliasBase, aliasPath)
+    let relativePath = path.relative(targetDir, absoluteTarget)
+    relativePath = relativePath.replace(/\\\\/g, "/")
+    if (!relativePath.startsWith(".")) {
+      relativePath = `./${relativePath}`
+    }
+    return relativePath
+  }
+
+  const fromRegex = /(from\s+['"])(@\/[^'"]+)(['"])/g
+  const importRegex = /(import\s+['"])(@\/[^'"]+)(['"])/g
+
+  let next = content.replace(fromRegex, (_match, prefix, spec, suffix) => {
+    return `${prefix}${replaceSpecifier(spec)}${suffix}`
+  })
+
+  next = next.replace(importRegex, (_match, prefix, spec, suffix) => {
+    return `${prefix}${replaceSpecifier(spec)}${suffix}`
+  })
+
+  return next
+}
+
+function resolveAliasBase(config: TrixUIConfig, cwd: string): string {
+  const utilsPath = config.paths.utils
+  const baseDir = path.dirname(path.dirname(utilsPath))
+  return path.resolve(cwd, baseDir)
 }

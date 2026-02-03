@@ -24,11 +24,11 @@ function formatArgs(args: unknown[]): string {
 
 export const logger = {
   error(...args: unknown[]) {
-    console.log(highlighter.error(formatArgs(args)))
+    console.error(highlighter.error(formatArgs(args)))
   },
 
   warn(...args: unknown[]) {
-    console.log(highlighter.warn(formatArgs(args)))
+    console.warn(highlighter.warn(formatArgs(args)))
   },
 
   info(...args: unknown[]) {

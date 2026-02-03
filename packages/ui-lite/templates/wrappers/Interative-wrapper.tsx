@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { cn } from "../../lib/utils";
+import { cn } from "@/lib/utils";
 
 type AnyElement = HTMLElement;
 
@@ -21,10 +21,8 @@ function usePrefersReducedMotion() {
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onChange = () => setReduced(media.matches);
-
     onChange();
     media.addEventListener?.("change", onChange);
     return () => media.removeEventListener?.("change", onChange);
@@ -32,6 +30,11 @@ function usePrefersReducedMotion() {
 
   return reduced;
 }
+
+const clamp = (v: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, v));
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export type InteractiveWrapProps = {
   asChild?: boolean;
@@ -51,6 +54,9 @@ export type InteractiveWrapProps = {
   /** Focus ring when any child inside gets focus */
   focusRing?: boolean;
 
+  /** Clip glow + children to wrapper bounds */
+  clip?: boolean;
+
   /** Press scale (default 0.98) */
   pressScale?: number;
 
@@ -59,6 +65,15 @@ export type InteractiveWrapProps = {
    * Recommended range: 0.15 to 0.45
    */
   magneticStrength?: number;
+
+  /** Max translate in px when magnetic is enabled (default 14) */
+  magneticMaxTranslate?: number;
+
+  /**
+   * Smoothing factor for magnetic movement (0..1)
+   * Higher = snappier, lower = smoother. Default 0.18
+   */
+  magneticDamping?: number;
 
   /**
    * Glow radius in px
@@ -79,8 +94,17 @@ export type InteractiveWrapProps = {
   glowColor?: string;
 
   /**
-   * Optional: if you want wrapper itself to behave like a button.
-   * (Not required if your child already has click handlers.)
+   * Smoothness for glow follow (0..1)
+   * Higher = snappier, lower = smoother. Default 0.28
+   */
+  glowDamping?: number;
+
+  /** Blend mode for glow layer (default "screen") */
+  glowBlendMode?: React.CSSProperties["mixBlendMode"];
+
+  /**
+   * Optional: wrapper-level press handler (pointer + keyboard).
+   * If provided (and not asChild), wrapper becomes button-like (role/tabIndex).
    */
   onPress?: (
     e: React.PointerEvent<AnyElement> | React.KeyboardEvent<AnyElement>
@@ -100,15 +124,22 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
       hoverGlow = true,
       magnetic = false,
       focusRing = true,
+      clip = true,
 
       pressScale = 0.98,
+
       magneticStrength = 0.32,
+      magneticMaxTranslate = 14,
+      magneticDamping = 0.18,
 
       glowSize = 240,
       glowOpacity = 0.45,
       glowColor = "rgba(124, 58, 237, 1)",
+      glowDamping = 0.28,
+      glowBlendMode = "screen",
 
       onPress,
+
       className,
       children,
       style,
@@ -122,109 +153,200 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
     const ref = composeRefs(forwardedRef, internalRef);
 
     const reducedMotion = usePrefersReducedMotion();
+    const canAnimate = !disabled && !reducedMotion;
+
     const [hovered, setHovered] = React.useState(false);
     const [pressed, setPressed] = React.useState(false);
 
+    // RAF loop: keeps magnet + glow stable and avoids CSS-transition lag.
     const rafRef = React.useRef<number | null>(null);
-    const latestRef = React.useRef({
+    const runningRef = React.useRef(false);
+
+    const pointerDownRef = React.useRef(false);
+    const keyDownRef = React.useRef(false);
+
+    const stateRef = React.useRef({
+      // current
       x: 0,
       y: 0,
       tx: 0,
       ty: 0,
-      pointerType: "mouse" as string,
-    });
+      scale: 1,
 
-    const canAnimate = !disabled && !reducedMotion;
+      // targets
+      targetX: 0,
+      targetY: 0,
+      targetTx: 0,
+      targetTy: 0,
+      targetScale: 1,
+    });
 
     const applyVars = React.useCallback(() => {
       const el = internalRef.current;
       if (!el) return;
 
-      const { x, y, tx, ty } = latestRef.current;
+      const s = stateRef.current;
 
-      el.style.setProperty("--iw-x", `${x}px`);
-      el.style.setProperty("--iw-y", `${y}px`);
-      el.style.setProperty("--iw-tx", `${tx}px`);
-      el.style.setProperty("--iw-ty", `${ty}px`);
-      el.style.setProperty("--iw-scale", `${pressed && press ? pressScale : 1}`);
-    }, [pressed, press, pressScale]);
+      el.style.setProperty("--iw-x", `${s.x}px`);
+      el.style.setProperty("--iw-y", `${s.y}px`);
+      el.style.setProperty("--iw-tx", `${s.tx}px`);
+      el.style.setProperty("--iw-ty", `${s.ty}px`);
+      el.style.setProperty("--iw-scale", `${s.scale}`);
+    }, []);
 
-    const scheduleApply = React.useCallback(() => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => {
+    const startLoop = React.useCallback(() => {
+      if (!canAnimate) return;
+      if (runningRef.current) return;
+      runningRef.current = true;
+
+      const tick = () => {
+        const el = internalRef.current;
+        if (!el) {
+          runningRef.current = false;
+          return;
+        }
+
+        const s = stateRef.current;
+
+        // smooth follow
+        s.x = lerp(s.x, s.targetX, clamp(glowDamping, 0.05, 0.75));
+        s.y = lerp(s.y, s.targetY, clamp(glowDamping, 0.05, 0.75));
+
+        s.tx = lerp(s.tx, s.targetTx, clamp(magneticDamping, 0.06, 0.6));
+        s.ty = lerp(s.ty, s.targetTy, clamp(magneticDamping, 0.06, 0.6));
+
+        // scale can be a bit snappier
+        s.scale = lerp(s.scale, s.targetScale, 0.22);
+
         applyVars();
-        rafRef.current = null;
-      });
-    }, [applyVars]);
+
+        const near = (a: number, b: number) => Math.abs(a - b) < 0.12;
+
+        const settled =
+          near(s.x, s.targetX) &&
+          near(s.y, s.targetY) &&
+          near(s.tx, s.targetTx) &&
+          near(s.ty, s.targetTy) &&
+          Math.abs(s.scale - s.targetScale) < 0.01;
+
+        // keep running while hovered/pressed, or while returning to rest
+        const keepAlive = hovered || pressed || !settled;
+
+        if (keepAlive) {
+          rafRef.current = requestAnimationFrame(tick);
+        } else {
+          runningRef.current = false;
+          rafRef.current = null;
+        }
+      };
+
+      rafRef.current = requestAnimationFrame(tick);
+    }, [
+      canAnimate,
+      applyVars,
+      glowDamping,
+      magneticDamping,
+      hovered,
+      pressed,
+    ]);
+
+    const setCenterTargets = React.useCallback(() => {
+      const el = internalRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const s = stateRef.current;
+      s.targetX = cx;
+      s.targetY = cy;
+
+      // also initialize current to avoid jump on first hover
+      if (!hovered) {
+        s.x = cx;
+        s.y = cy;
+      }
+    }, [hovered]);
 
     React.useEffect(() => {
-      const el = internalRef.current;
-      if (!el) return;
-
-      // Init at center so glow looks correct before mouse moves
-      const rect = el.getBoundingClientRect();
-      latestRef.current.x = rect.width / 2;
-      latestRef.current.y = rect.height / 2;
-      latestRef.current.tx = 0;
-      latestRef.current.ty = 0;
+      // init at center so glow looks correct before mouse moves
+      setCenterTargets();
       applyVars();
 
-      return () => {
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      };
-    }, [applyVars]);
-
-    const handlePointerMove = (e: React.PointerEvent<AnyElement>) => {
-      if (disabled) return;
-
       const el = internalRef.current;
       if (!el) return;
 
-      latestRef.current.pointerType = e.pointerType || "mouse";
+      const ro = new ResizeObserver(() => {
+        setCenterTargets();
+        startLoop();
+      });
 
-      // Only do magnetic/glow for mouse/pen (not for touch)
-      const isTouch = e.pointerType === "touch";
-      const allowMouseFX = !isTouch;
+      ro.observe(el);
 
-      const rect = el.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      return () => {
+        ro.disconnect();
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        runningRef.current = false;
+      };
+    }, [applyVars, setCenterTargets, startLoop]);
 
-      latestRef.current.x = x;
-      latestRef.current.y = y;
+    const setMagnetTargets = React.useCallback(
+      (clientX: number, clientY: number, pointerType?: string) => {
+        const el = internalRef.current;
+        if (!el) return;
 
-      if (canAnimate && magnetic && allowMouseFX) {
-        // Magnet pulls toward cursor (clamped & smooth)
-        const dx = x - rect.width / 2;
-        const dy = y - rect.height / 2;
+        const rect = el.getBoundingClientRect();
 
-        // Normalize a bit so huge components don't move too much
-        const max = Math.min(rect.width, rect.height) / 2;
-        const nx = max > 0 ? dx / max : 0;
-        const ny = max > 0 ? dy / max : 0;
+        // local coords for glow
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
 
-        // Clamp
-        const clamp = (v: number, min: number, max: number) =>
-          Math.max(min, Math.min(max, v));
+        const s = stateRef.current;
+        s.targetX = x;
+        s.targetY = y;
 
-        const cx = clamp(nx, -1, 1);
-        const cy = clamp(ny, -1, 1);
+        const isTouch = pointerType === "touch";
+        const allowMouseFX = !isTouch;
 
-        // Translate range (px)
-        const translateMax = 14 * magneticStrength;
-        latestRef.current.tx = cx * translateMax;
-        latestRef.current.ty = cy * translateMax;
-      } else {
-        latestRef.current.tx = 0;
-        latestRef.current.ty = 0;
-      }
+        if (canAnimate && magnetic && allowMouseFX) {
+          const dx = x - rect.width / 2;
+          const dy = y - rect.height / 2;
 
-      scheduleApply();
-    };
+          const max = Math.min(rect.width, rect.height) / 2;
+          const nx = max > 0 ? dx / max : 0;
+          const ny = max > 0 ? dy / max : 0;
+
+          const cx = clamp(nx, -1, 1);
+          const cy = clamp(ny, -1, 1);
+
+          const translateMax =
+            clamp(magneticMaxTranslate, 0, 40) *
+            clamp(magneticStrength, 0, 1);
+
+          s.targetTx = cx * translateMax;
+          s.targetTy = cy * translateMax;
+        } else {
+          s.targetTx = 0;
+          s.targetTy = 0;
+        }
+
+        startLoop();
+      },
+      [
+        canAnimate,
+        magnetic,
+        magneticMaxTranslate,
+        magneticStrength,
+        startLoop,
+      ]
+    );
 
     const handlePointerEnter = (e: React.PointerEvent<AnyElement>) => {
       if (disabled) return;
       setHovered(true);
+      setCenterTargets();
+      // start loop so glow fades in smoothly even before move
+      startLoop();
       props.onPointerEnter?.(e);
     };
 
@@ -233,26 +355,48 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
 
       setHovered(false);
       setPressed(false);
+      pointerDownRef.current = false;
 
-      // Reset magnet smoothly
-      latestRef.current.tx = 0;
-      latestRef.current.ty = 0;
-      scheduleApply();
+      // return to rest smoothly
+      const s = stateRef.current;
+      s.targetTx = 0;
+      s.targetTy = 0;
+      s.targetScale = 1;
+      setCenterTargets();
+      startLoop();
 
       props.onPointerLeave?.(e);
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<AnyElement>) => {
+      if (disabled) return;
+      setMagnetTargets(e.clientX, e.clientY, e.pointerType);
+      props.onPointerMove?.(e);
     };
 
     const handlePointerDown = (e: React.PointerEvent<AnyElement>) => {
       if (disabled) return;
 
-      // Capture pointer = perfect press behavior even if cursor leaves briefly
+      // only primary button (left click)
+      if ("button" in e && e.button !== 0) {
+        props.onPointerDown?.(e);
+        return;
+      }
+
+      pointerDownRef.current = true;
+
       try {
         (e.currentTarget as AnyElement).setPointerCapture?.(e.pointerId);
       } catch {
         // ignore
       }
 
-      if (canAnimate && press) setPressed(true);
+      if (canAnimate && press) {
+        setPressed(true);
+        stateRef.current.targetScale = clamp(pressScale, 0.9, 1);
+        startLoop();
+      }
+
       props.onPointerDown?.(e);
     };
 
@@ -260,9 +404,12 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
       if (disabled) return;
 
       if (press) setPressed(false);
+      stateRef.current.targetScale = 1;
+      startLoop();
 
-      // Optional: make wrapper clickable
-      if (onPress) onPress(e);
+      // wrapper-level click (only if pointer started here)
+      if (onPress && pointerDownRef.current) onPress(e);
+      pointerDownRef.current = false;
 
       props.onPointerUp?.(e);
     };
@@ -270,20 +417,32 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
     const handlePointerCancel = (e: React.PointerEvent<AnyElement>) => {
       if (disabled) return;
       setPressed(false);
+      pointerDownRef.current = false;
+
+      const s = stateRef.current;
+      s.targetTx = 0;
+      s.targetTy = 0;
+      s.targetScale = 1;
+      startLoop();
+
       props.onPointerCancel?.(e);
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<AnyElement>) => {
       if (disabled) return;
 
-      // Space/Enter press feedback
+      // Space/Enter press feedback (role=button behavior)
       if ((e.key === "Enter" || e.key === " ") && press && canAnimate) {
-        setPressed(true);
+        if (!keyDownRef.current) {
+          keyDownRef.current = true;
+          setPressed(true);
+          stateRef.current.targetScale = clamp(pressScale, 0.9, 1);
+          startLoop();
+        }
       }
 
-      // Optional click via keyboard if wrapper is focusable
-      if ((e.key === "Enter" || e.key === " ") && onPress) {
-        // prevent page scroll on Space
+      // Prevent scroll on Space when wrapper acts like a button
+      if ((e.key === " " || e.key === "Enter") && onPress) {
         if (e.key === " ") e.preventDefault();
       }
 
@@ -294,22 +453,35 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
       if (disabled) return;
 
       if (e.key === "Enter" || e.key === " ") {
-        setPressed(false);
-        if (onPress) onPress(e);
+        if (keyDownRef.current) {
+          keyDownRef.current = false;
+          setPressed(false);
+          stateRef.current.targetScale = 1;
+          startLoop();
+          if (onPress) onPress(e);
+        }
       }
 
       props.onKeyUp?.(e);
     };
 
-    // wrapper-level button behavior (only if you want it)
     const buttonLikeProps =
       !asChild && onPress
         ? ({
             role: "button",
-            tabIndex: props.tabIndex ?? 0,
+            tabIndex: disabled ? -1 : props.tabIndex ?? 0,
             "aria-disabled": disabled ? true : undefined,
           } as const)
-        : {};
+        : ({} as const);
+
+    const userTransform =
+      typeof style?.transform === "string" ? style.transform : "";
+
+    // If you keep CSS transition on transform, magnetic will feel delayed.
+    // We rely on RAF smoothing instead, so no transform transition here.
+    const baseTransform = canAnimate
+      ? `translate3d(var(--iw-tx, 0px), var(--iw-ty, 0px), 0) scale(var(--iw-scale, 1))`
+      : "";
 
     return (
       <Comp
@@ -327,27 +499,22 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
         data-hovered={hovered ? "true" : "false"}
         data-pressed={pressed ? "true" : "false"}
         className={cn(
-          // Base
           "relative isolate",
-          // ensures glow stays clipped to shape
-          "overflow-hidden",
-          // smooth premium transform
+          clip ? "overflow-hidden" : "overflow-visible",
           canAnimate && "will-change-transform",
-          // pointer behavior
           disabled ? "pointer-events-none opacity-60" : "pointer-events-auto",
-          // A11y ring
           focusRing &&
+            !disabled &&
             "focus-within:outline-none focus-within:ring-2 focus-within:ring-ring/30 focus-within:ring-offset-2 focus-within:ring-offset-background",
-          // Use CSS vars for transform
-          canAnimate &&
-            "transition-[transform] duration-200 ease-out",
           className
         )}
         style={{
           ...style,
+          // Better mobile feel when wrapper is clickable
+          touchAction: onPress ? "manipulation" : style?.touchAction,
           transform: canAnimate
-            ? "translate3d(var(--iw-tx, 0px), var(--iw-ty, 0px), 0) scale(var(--iw-scale, 1))"
-            : undefined,
+            ? `${baseTransform}${userTransform ? ` ${userTransform}` : ""}`
+            : userTransform || style?.transform,
         }}
       >
         {/* Cursor-follow glow layer */}
@@ -356,11 +523,11 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute inset-0",
-              "transition-opacity duration-200 ease-out",
-              hovered && !disabled ? "opacity-100" : "opacity-0"
+              "transition-opacity duration-200 ease-out"
             )}
             style={{
-              opacity: hovered ? glowOpacity : 0,
+              opacity: hovered && !disabled ? glowOpacity : 0,
+              mixBlendMode: glowBlendMode,
               background: `radial-gradient(${glowSize}px circle at var(--iw-x, 50%) var(--iw-y, 50%), ${glowColor}, transparent 62%)`,
             }}
           />
@@ -374,3 +541,15 @@ export const InteractiveWrap = React.forwardRef<AnyElement, InteractiveWrapProps
 );
 
 InteractiveWrap.displayName = "InteractiveWrap";
+
+/* -------------------------------- Usage ---------------------------------
+
+<InteractiveWrap hoverGlow magnetic press className="rounded-2xl">
+  <button className="px-6 py-3 rounded-2xl bg-white/10 text-white">Button</button>
+</InteractiveWrap>
+
+<InteractiveWrap onPress={() => console.log("pressed")} className="rounded-xl p-3">
+  <div>Card-like clickable wrapper</div>
+</InteractiveWrap>
+
+--------------------------------------------------------------------------- */

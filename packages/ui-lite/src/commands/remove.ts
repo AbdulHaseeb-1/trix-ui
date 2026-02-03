@@ -51,6 +51,7 @@ export const removeCommand = new Command("remove")
       if (selectedTypes === 0) {
         console.error("Provide component names or use --section/--wrapper/--composite.")
         process.exit(1)
+        return
       }
 
       if (selectedTypes > 1) {
@@ -58,6 +59,7 @@ export const removeCommand = new Command("remove")
           "Choose only one target type: components (positional), --section, --wrapper, or --composite."
         )
         process.exit(1)
+        return
       }
 
       const cwd = path.resolve(options.cwd || process.cwd())

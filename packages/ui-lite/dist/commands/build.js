@@ -4,7 +4,7 @@ import { Command } from "commander";
 import { Project } from "ts-morph";
 import { registryIndexSchema, registrySchema } from "../schema/index.js";
 import { transformIcons, transformMenu, transformRender } from "../utils/index.js";
-const DEFAULT_ITEM_SCHEMA = "https://ui.shadcn.com/schema/registry-item.json";
+const DEFAULT_ITEM_SCHEMA = "https://ui.trix.com/schema/registry-item.json";
 export const buildCommand = new Command("build")
     .description("Build registry items into JSON files")
     .argument("[registry]", "path to registry.json", "registry.json")

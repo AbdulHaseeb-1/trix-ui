@@ -1,6 +1,7 @@
 ﻿import path from "node:path"
 import { fileExists, readJsonFile, writeJsonFile } from "./fs.js"
 import { TrixUIConfig } from "./config.js"
+import { fromPosix } from "./paths.js"
 
 // ============================================================================
 // LOCKFILE UTILITIES
@@ -219,7 +220,7 @@ export async function listInstalledComponents(
  */
 export async function validateLockfile(
   cwd: string,
-  config: TrixUIConfig
+  _config: TrixUIConfig
 ): Promise<{
   valid: boolean
   errors: string[]
@@ -238,15 +239,24 @@ export async function validateLockfile(
       )
     }
 
-    // Verify installed files exist
-    for (const [name, component] of Object.entries(lockfile.components)) {
-      for (const file of component.files || []) {
-        const filePath = path.join(cwd, config.paths.components, file)
-        if (!(await fileExists(filePath))) {
-          warnings.push(`Component '${name}' file missing: ${file}`)
+    const validateEntries = async (
+      label: string,
+      entries: Record<string, LockfileComponent>
+    ): Promise<void> => {
+      for (const [name, entry] of Object.entries(entries)) {
+        for (const file of entry.files || []) {
+          const filePath = path.resolve(cwd, fromPosix(file))
+          if (!(await fileExists(filePath))) {
+            warnings.push(`${label} '${name}' file missing: ${file}`)
+          }
         }
       }
     }
+
+    await validateEntries("Component", lockfile.components)
+    await validateEntries("Section", lockfile.sections)
+    await validateEntries("Wrapper", lockfile.wrappers)
+    await validateEntries("Composite", lockfile.composites)
   } catch (error) {
     errors.push((error as Error).message)
   }

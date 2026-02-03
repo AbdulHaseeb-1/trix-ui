@@ -64,6 +64,7 @@ export const addCompositeCommand = new Command("add-composite")
       if (!(await directoryExists(cwd))) {
         logger.error(`Directory does not exist: ${cwd}`)
         process.exit(1)
+        return
       }
 
       spinner?.start("Loading configuration...")
@@ -79,12 +80,14 @@ export const addCompositeCommand = new Command("add-composite")
       if (availableComposites.length === 0) {
         logger.error("No composites available in the registry.")
         process.exit(1)
+        return
       }
 
       let requestedComposites = normalizeEntryNames(composites)
       if (requestedComposites.length === 0) {
         logger.error("No composite names provided.")
         process.exit(1)
+        return
       }
 
       if (requestedComposites.includes("all")) {
@@ -105,6 +108,7 @@ export const addCompositeCommand = new Command("add-composite")
         if (!shouldContinue) {
           logger.info("Installation cancelled")
           process.exit(0)
+          return
         }
 
         requestedComposites = allComposites

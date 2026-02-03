@@ -9,12 +9,7 @@ export function createConfig(
 ): InitConfig {
   const baseDir = projectInfo.srcDir ? "src" : "."
   const ext = projectInfo.typescript ? "ts" : "js"
-  const stylesPath =
-    projectInfo.framework === "next"
-      ? "globals.css"
-      : projectInfo.srcDir
-        ? path.join("src", "globals.css")
-        : "globals.css"
+  const stylesPath = resolveStylesPath(projectInfo, baseDir)
 
   return {
     ...DEFAULT_CONFIG,
@@ -30,4 +25,21 @@ export function createConfig(
       styles: stylesPath
     }
   }
+}
+
+function resolveStylesPath(
+  projectInfo: ProjectInfo,
+  baseDir: string
+): string {
+  if (projectInfo.framework === "next") {
+    if (projectInfo.appDir) {
+      return path.join(baseDir, "app", "globals.css")
+    }
+
+    if (projectInfo.pagesDir) {
+      return path.join(baseDir, "styles", "globals.css")
+    }
+  }
+
+  return path.join(baseDir, "globals.css")
 }

@@ -78,7 +78,7 @@ export async function readFile(filePath: string): Promise<string> {
 /**
  * Read and parse a JSON file with comprehensive error handling
  */
-export async function readJsonFile<T = any>(filePath: string): Promise<T> {
+export async function readJsonFile<T = unknown>(filePath: string): Promise<T> {
   try {
     const content = await readFile(filePath)
 
@@ -152,7 +152,7 @@ export async function writeFileSafe(
  */
 export async function writeJsonFile(
   filePath: string,
-  data: any,
+  data: unknown,
   force: boolean = false
 ): Promise<void> {
   try {
@@ -327,11 +327,20 @@ export async function isDirectory(dirPath: string): Promise<boolean> {
 /**
  * Read package.json with validation
  */
-export async function readPackageJson(cwd: string): Promise<any> {
+export type PackageJson = {
+  name?: string
+  dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+  [key: string]: unknown
+}
+
+export async function readPackageJson(
+  cwd: string
+): Promise<PackageJson> {
   const packageJsonPath = path.join(cwd, "package.json")
 
   try {
-    const packageJson = await readJsonFile(packageJsonPath)
+    const packageJson = await readJsonFile<PackageJson>(packageJsonPath)
 
     // Validate it's actually a package.json
     if (!packageJson.name) {

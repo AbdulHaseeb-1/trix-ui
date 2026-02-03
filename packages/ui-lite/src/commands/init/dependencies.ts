@@ -20,6 +20,10 @@ export async function checkDependencies(
     ? []
     : ["tailwindcss", "@tailwindcss/postcss"]
 
+  if (projectInfo.framework === "vite") {
+    devDependencies.push("vite-tsconfig-paths")
+  }
+
   const missing = [
     ...required.filter((dep) => !allDeps[dep]),
     ...devDependencies.filter((dep) => !allDeps[dep])

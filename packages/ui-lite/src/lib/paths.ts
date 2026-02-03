@@ -1,6 +1,20 @@
 ﻿import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+function assertWithinRoot(
+  resolvedPath: string,
+  rootPath: string,
+  label: string
+): void {
+  const relative = path.relative(rootPath, resolvedPath)
+
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error(
+      `${label} resolves outside of the root directory: ${resolvedPath}`
+    )
+  }
+}
+
 export function toPosix(filePath: string): string {
   return filePath.split(path.sep).join("/")
 }
@@ -22,7 +36,9 @@ export function resolveTemplatePath(
   templateRoot: string
 ): string {
   const normalized = relativePath.replace(/^[\\/]+/, "")
-  return path.resolve(templateRoot, normalized)
+  const resolved = path.resolve(templateRoot, normalized)
+  assertWithinRoot(resolved, templateRoot, "Template path")
+  return resolved
 }
 
 export function getTemplatePath(relativePath: string): string {
@@ -49,5 +65,7 @@ export function resolveTargetPath(
     .replace("{{lib}}", paths.utils)
     .replace("{{styles}}", paths.styles)
 
-  return path.resolve(cwd, resolved)
+  const resolvedPath = path.resolve(cwd, resolved)
+  assertWithinRoot(resolvedPath, cwd, "Target path")
+  return resolvedPath
 }

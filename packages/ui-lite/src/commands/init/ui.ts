@@ -21,8 +21,17 @@ export function displayProjectInfo(projectInfo: ProjectInfo): void {
     `${chalk.cyan("Source Directory:")} ${chalk.white(projectInfo.srcDir ? "src/" : "./")}`
   )
   if (projectInfo.framework === "next") {
+    let routerLabel = "Unknown"
+    if (projectInfo.appDir && projectInfo.pagesDir) {
+      routerLabel = "App + Pages (mixed)"
+    } else if (projectInfo.appDir) {
+      routerLabel = "App Router"
+    } else if (projectInfo.pagesDir) {
+      routerLabel = "Pages Router"
+    }
+
     console.log(
-      `${chalk.cyan("Next.js Router:")} ${chalk.white(projectInfo.appDir ? "App Router" : "Pages Router")}`
+      `${chalk.cyan("Next.js Router:")} ${chalk.white(routerLabel)}`
     )
   }
   console.log(chalk.gray("\u00c4".repeat(50)) + "\n")
@@ -32,23 +41,14 @@ export function displaySuccessMessage(
   projectInfo: ProjectInfo,
   config: InitConfig
 ): void {
-  const entryFile =
-    projectInfo.framework === "next"
-      ? projectInfo.appDir
-        ? "app/layout.tsx"
-        : "pages/_app.tsx"
-      : `${projectInfo.srcDir ? "src/" : ""}index.${projectInfo.typescript ? "ts" : "js"}`
-
   console.log("\n" + chalk.green.bold("\u00fb trix-ui initialized successfully!"))
   console.log("\n" + chalk.bold("Next steps:"))
   console.log(
     chalk.gray("  1.") +
-      " Import global styles in your " +
-      chalk.cyan(entryFile) +
-      ":"
+      " Verify global styles are loaded (auto-imported when an entry file is detected)."
   )
   console.log(
-    chalk.gray(`     import "${config.paths.styles.replace(/\\/g, "/")}"\n`)
+    chalk.gray(`     Style path: ${config.paths.styles.replace(/\\/g, "/")}\n`)
   )
   console.log(
     chalk.gray("  2.") +

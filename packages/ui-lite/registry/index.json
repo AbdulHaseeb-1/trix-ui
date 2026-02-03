@@ -2,12 +2,51 @@
   "version": 1,
   "components": [
     {
+      "name": "avatar",
+      "description": "Avatar with image, fallback, and grouping helpers.",
+      "files": [
+        {
+          "source": "components/ui/avatar.tsx",
+          "target": "{{components}}/avatar.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["@radix-ui/react-avatar", "clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "badge",
+      "description": "Badge with variants.",
+      "files": [
+        {
+          "source": "components/ui/badge.tsx",
+          "target": "{{components}}/badge.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
       "name": "button",
       "description": "Button with variants and focus ring.",
       "files": [
         {
           "source": "components/ui/button.tsx",
           "target": "{{components}}/button.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "card",
+      "description": "Card container with header/content/footer.",
+      "files": [
+        {
+          "source": "components/ui/card.tsx",
+          "target": "{{components}}/card.tsx"
         }
       ],
       "dependencies": {
@@ -28,115 +67,16 @@
       }
     },
     {
-      "name": "textarea",
-      "description": "Textarea with consistent focus styles.",
+      "name": "label",
+      "description": "Label with accessible focus and disabled styles.",
       "files": [
         {
-          "source": "components/ui/textarea.tsx",
-          "target": "{{components}}/textarea.tsx"
+          "source": "components/ui/label.tsx",
+          "target": "{{components}}/label.tsx"
         }
       ],
       "dependencies": {
-        "npm": ["clsx", "tailwind-merge"]
-      }
-    },
-    {
-      "name": "select",
-      "description": "Native select styled for Tailwind.",
-      "files": [
-        {
-          "source": "components/ui/select.tsx",
-          "target": "{{components}}/select.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": ["clsx", "tailwind-merge"]
-      }
-    },
-    {
-      "name": "checkbox",
-      "description": "Accessible checkbox built on Radix.",
-      "files": [
-        {
-          "source": "components/ui/checkbox.tsx",
-          "target": "{{components}}/checkbox.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": [
-          "@radix-ui/react-checkbox",
-          "clsx",
-          "tailwind-merge"
-        ]
-      }
-    },
-    {
-      "name": "switch",
-      "description": "Accessible switch built on Radix.",
-      "files": [
-        {
-          "source": "components/ui/switch.tsx",
-          "target": "{{components}}/switch.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": ["@radix-ui/react-switch", "clsx", "tailwind-merge"]
-      }
-    },
-    {
-      "name": "card",
-      "description": "Card container with header/content/footer.",
-      "files": [
-        {
-          "source": "components/ui/card.tsx",
-          "target": "{{components}}/card.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": ["clsx", "tailwind-merge"]
-      }
-    },
-    {
-      "name": "badge",
-      "description": "Badge with variants.",
-      "files": [
-        {
-          "source": "components/ui/badge.tsx",
-          "target": "{{components}}/badge.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": ["clsx", "tailwind-merge"]
-      }
-    },
-    {
-      "name": "dialog",
-      "description": "Dialog using Radix primitives.",
-      "files": [
-        {
-          "source": "components/ui/dialog.tsx",
-          "target": "{{components}}/dialog.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": ["@radix-ui/react-dialog", "clsx", "tailwind-merge"]
-      }
-    },
-    {
-      "name": "dropdown",
-      "description": "Dropdown menu using Radix primitives.",
-      "files": [
-        {
-          "source": "components/ui/dropdown.tsx",
-          "target": "{{components}}/dropdown.tsx"
-        }
-      ],
-      "dependencies": {
-        "npm": [
-          "@radix-ui/react-dropdown-menu",
-          "clsx",
-          "tailwind-merge"
-        ]
+        "npm": ["@radix-ui/react-label", "clsx", "tailwind-merge"]
       }
     },
     {
@@ -153,91 +93,112 @@
       }
     },
     {
-      "name": "toast",
-      "description": "Toast primitives using Radix.",
+      "name": "textarea",
+      "description": "Textarea with consistent focus styles.",
       "files": [
         {
-          "source": "components/ui/toast.tsx",
-          "target": "{{components}}/toast.tsx"
+          "source": "components/ui/textarea.tsx",
+          "target": "{{components}}/textarea.tsx"
         }
       ],
       "dependencies": {
-        "npm": ["@radix-ui/react-toast", "clsx", "tailwind-merge"]
+        "npm": ["clsx", "tailwind-merge"]
       }
     }
   ],
   "sections": [
     {
-      "name": "hero",
-      "description": "Hero section with headline, bullets, and CTAs.",
+      "name": "signature-hero",
+      "description": "Premium editorial hero with layered panels, glow accents, and CTAs.",
       "files": [
         {
-          "source": "sections/hero.tsx",
-          "target": "{{sections}}/hero.tsx"
+          "source": "sections/signature-hero.tsx",
+          "target": "{{sections}}/signature-hero.tsx"
         }
-      ],
-      "dependencies": {
-        "local": ["badge", "button"]
-      }
-    },
-    {
-      "name": "feature-grid",
-      "description": "Feature grid with cards and headline copy.",
-      "files": [
-        {
-          "source": "sections/feature-grid.tsx",
-          "target": "{{sections}}/feature-grid.tsx"
-        }
-      ],
-      "dependencies": {
-        "local": ["badge", "card"]
-      }
-    },
-    {
-      "name": "cta",
-      "description": "Call-to-action block with headline and buttons.",
-      "files": [
-        {
-          "source": "sections/cta.tsx",
-          "target": "{{sections}}/cta.tsx"
-        }
-      ],
-      "dependencies": {
-        "local": ["button"]
-      }
+      ]
     }
   ],
   "wrappers": [
     {
-      "name": "glow-wrapper",
-      "description": "Glow effect wrapper for highlighting key components.",
+      "name": "interactive-wrap",
+      "description": "Interactive wrapper with hover glow and magnetic press.",
       "files": [
         {
-          "source": "wrappers/glow-wrapper.tsx",
-          "target": "{{wrappers}}/glow-wrapper.tsx"
+          "source": "wrappers/Interative-wrapper.tsx",
+          "target": "{{wrappers}}/interactive-wrap.tsx"
         }
-      ]
+      ],
+      "dependencies": {
+        "npm": ["@radix-ui/react-slot", "clsx", "tailwind-merge"]
+      }
     },
     {
-      "name": "lift-wrapper",
-      "description": "Hover lift wrapper for subtle depth on interaction.",
+      "name": "reveal-wrap",
+      "description": "Scroll reveal wrapper with motion-safe transitions.",
       "files": [
         {
-          "source": "wrappers/lift-wrapper.tsx",
-          "target": "{{wrappers}}/lift-wrapper.tsx"
+          "source": "wrappers/reveal-wrap.tsx",
+          "target": "{{wrappers}}/reveal-wrap.tsx"
         }
-      ]
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
     },
     {
-      "name": "border-wrapper",
-      "description": "Gradient border wrapper for featured content blocks.",
+      "name": "progress-wrap",
+      "description": "Scroll progress wrapper with render-prop state.",
       "files": [
         {
-          "source": "wrappers/border-wrapper.tsx",
-          "target": "{{wrappers}}/border-wrapper.tsx"
+          "source": "wrappers/progress-wrapper.tsx",
+          "target": "{{wrappers}}/progress-wrap.tsx"
         }
-      ]
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
     }
   ],
-  "composites": []
+  "composites": [
+    {
+      "name": "feature-collection-card",
+      "description": "Card for spotlighting a featured collection.",
+      "files": [
+        {
+          "source": "composites/feature-collection-card.tsx",
+          "target": "{{composites}}/feature-collection-card.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "music-player-card",
+      "description": "Premium music player card with transport controls.",
+      "files": [
+        {
+          "source": "composites/music-player-card.tsx",
+          "target": "{{composites}}/music-player-card.tsx"
+        }
+      ],
+      "dependencies": {
+        "npm": ["lucide-react", "clsx", "tailwind-merge"]
+      }
+    },
+    {
+      "name": "user-profile-card",
+      "description": "Profile card with avatar, tags, and action button.",
+      "files": [
+        {
+          "source": "composites/user-profile-card.tsx",
+          "target": "{{composites}}/user-profile-card.tsx"
+        }
+      ],
+      "dependencies": {
+        "local": ["badge", "button", "card"],
+        "npm": ["lucide-react", "clsx", "tailwind-merge"]
+      }
+    }
+  ]
 }

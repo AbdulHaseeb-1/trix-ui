@@ -45,7 +45,7 @@ const SIZE: Record<BadgeSize, string> = {
   lg: "h-7 px-3 text-sm",
 };
 
-// These classes assume shadcn-like tokens exist (bg-primary, text-foreground, etc.)
+// These classes assume trix-like tokens exist (bg-primary, text-foreground, etc.)
 // If you have different tokens, adjust here only.
 const SOLID: Record<BadgeVariant, string> = {
   default: "bg-primary text-primary-foreground border-transparent hover:bg-primary/90",

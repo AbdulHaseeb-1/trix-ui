@@ -1,5 +1,11 @@
 import path from "node:path"
 
+import {
+  applyEdits,
+  modify,
+  parseTree
+} from "jsonc-parser"
+
 import { directoryExists, fileExists, readFile, writeFile } from "../../lib/fs.js"
 import type { ProjectInfo } from "./types.js"
 
@@ -183,6 +189,50 @@ function parseJsonc<T extends Record<string, unknown>>(
   }
 }
 
+type JsoncPath = Array<string | number>
+
+type JsoncUpdate = {
+  path: JsoncPath
+  value: unknown
+}
+
+function detectEol(input: string): string {
+  return input.includes("\r\n") ? "\r\n" : "\n"
+}
+
+function applyJsoncUpdates(
+  content: string,
+  updates: JsoncUpdate[]
+): { content: string; didChange: boolean } {
+  let next = content
+  let didChange = false
+  const eol = detectEol(content)
+
+  for (const update of updates) {
+    const tree = parseTree(next)
+    if (!tree) {
+      throw new Error("Invalid config: failed to parse JSON.")
+    }
+
+    const edits = modify(next, update.path, update.value, {
+      formattingOptions: {
+        insertSpaces: true,
+        tabSize: 2,
+        eol
+      }
+    })
+
+    if (edits.length === 0) {
+      continue
+    }
+
+    next = applyEdits(next, edits)
+    didChange = true
+  }
+
+  return { content: next, didChange }
+}
+
 async function readTsConfig(filePath: string): Promise<TsConfigJson> {
   const content = await readFile(filePath)
   return parseJsonc<TsConfigJson>(content, filePath)
@@ -196,7 +246,7 @@ function getCompilerOptions(
   }
 
   if (!isRecord(tsconfig.compilerOptions)) {
-    throw new Error("Invalid tsconfig: compilerOptions must be an object.")
+    throw new Error("Invalid config: compilerOptions must be an object.")
   }
 
   return tsconfig.compilerOptions as TsConfigCompilerOptions
@@ -210,7 +260,7 @@ function getPaths(
   }
 
   if (!isRecord(compilerOptions.paths)) {
-    throw new Error("Invalid tsconfig: compilerOptions.paths must be an object.")
+    throw new Error("Invalid config: compilerOptions.paths must be an object.")
   }
 
   return compilerOptions.paths as Record<string, string[]>
@@ -333,9 +383,10 @@ async function resolveTsConfigTargets(cwd: string): Promise<string[]> {
   return appConfigPaths.length > 0 ? appConfigPaths : referencePaths
 }
 
-async function updateTsConfigFile(
+async function updateConfigFile(
   filePath: string,
-  projectInfo: ProjectInfo
+  projectInfo: ProjectInfo,
+  label: string
 ): Promise<boolean> {
   const content = await readFile(filePath)
   const tsconfig = parseJsonc<TsConfigJson>(content, filePath)
@@ -347,11 +398,13 @@ async function updateTsConfigFile(
       : ""
   const effectiveBaseUrl = baseUrlValue.length > 0 ? baseUrlValue : "."
 
-  let didChange = false
+  const updates: JsoncUpdate[] = []
 
   if (!compilerOptions.baseUrl || baseUrlValue.length === 0) {
-    compilerOptions.baseUrl = effectiveBaseUrl
-    didChange = true
+    updates.push({
+      path: ["compilerOptions", "baseUrl"],
+      value: effectiveBaseUrl
+    })
   }
 
   const paths = getPaths(compilerOptions)
@@ -362,23 +415,29 @@ async function updateTsConfigFile(
       effectiveBaseUrl,
       projectInfo
     )
-    paths["@/*"] = [aliasTarget]
-    didChange = true
+    updates.push({
+      path: ["compilerOptions", "paths", "@/*"],
+      value: [aliasTarget]
+    })
   } else if (
     !Array.isArray(existingAlias) ||
     existingAlias.some((value) => typeof value !== "string")
   ) {
     throw new Error(
-      `Invalid tsconfig: compilerOptions.paths["@/*"] must be an array of strings in ${path.basename(filePath)}`
+      `Invalid ${label}: compilerOptions.paths["@/*"] must be an array of strings in ${path.basename(filePath)}`
     )
   }
 
-  if (didChange) {
-    const nextContent = JSON.stringify(tsconfig, null, 2) + "\n"
-    await writeFile(filePath, nextContent)
+  if (updates.length === 0) {
+    return false
   }
 
-  return didChange
+  const result = applyJsoncUpdates(content, updates)
+  if (result.didChange) {
+    await writeFile(filePath, result.content)
+  }
+
+  return result.didChange
 }
 
 export async function setupTypeScriptPaths(
@@ -400,6 +459,37 @@ export async function setupTypeScriptPaths(
   const uniqueTargets = Array.from(new Set(targets))
 
   for (const target of uniqueTargets) {
-    await updateTsConfigFile(target, projectInfo)
+    await updateConfigFile(target, projectInfo, "tsconfig")
   }
+}
+
+export async function setupJavaScriptPaths(
+  cwd: string,
+  projectInfo: ProjectInfo
+): Promise<void> {
+  if (projectInfo.typescript) {
+    return
+  }
+
+  const jsconfigPath = path.join(cwd, "jsconfig.json")
+
+  if (!(await fileExists(jsconfigPath))) {
+    const aliasTarget = computeAliasTarget(".", projectInfo)
+    const content = JSON.stringify(
+      {
+        compilerOptions: {
+          baseUrl: ".",
+          paths: {
+            "@/*": [aliasTarget]
+          }
+        }
+      },
+      null,
+      2
+    )
+    await writeFile(jsconfigPath, content + "\n")
+    return
+  }
+
+  await updateConfigFile(jsconfigPath, projectInfo, "jsconfig")
 }

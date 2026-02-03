@@ -6,6 +6,11 @@ import prompts from "prompts"
 import { getConfigPath, writeConfig } from "../../lib/config.js"
 import { fileExists } from "../../lib/fs.js"
 import { logger } from "../../lib/logger.js"
+import {
+  createEmptyLockfile,
+  lockfileExists,
+  saveLockfile
+} from "../../lib/lockfile.js"
 import { createConfig } from "./config.js"
 import {
   checkDependencies,
@@ -15,7 +20,9 @@ import {
 import { directoryExists } from "./filesystem.js"
 import { detectProject, validateProject } from "./project.js"
 import { setupGlobalStyles, setupTailwind } from "./tailwind.js"
-import { setupTypeScriptPaths } from "./tsconfig.js"
+import { ensureGlobalStyleImport } from "./style-imports.js"
+import { setupJavaScriptPaths, setupTypeScriptPaths } from "./tsconfig.js"
+import { ensureViteAliasSupport } from "./vite.js"
 import type { InitOptions } from "./types.js"
 import { displayProjectInfo, displaySuccessMessage } from "./ui.js"
 
@@ -41,6 +48,7 @@ export const initCommand = new Command("init")
       if (!(await directoryExists(cwd))) {
         logger.error(`Directory does not exist: ${cwd}`)
         process.exit(1)
+        return
       }
 
       spinner?.start("Detecting project configuration...")
@@ -57,6 +65,7 @@ export const initCommand = new Command("init")
           "Project does not meet init requirements"
         )
         process.exit(1)
+        return
       }
 
       if (validation.warnings.length > 0 && shouldLog) {
@@ -74,18 +83,29 @@ export const initCommand = new Command("init")
       const configExists = await fileExists(configPath)
       let shouldOverwriteConfig = forceOverwrite
       if (configExists && !options.force) {
-        const { overwrite } = await prompts({
-          type: "confirm",
-          name: "overwrite",
-          message: "Configuration already exists. Do you want to overwrite it?",
-          initial: false,
-        })
+        if (options.yes) {
+          shouldOverwriteConfig = true
+        } else if (options.silent) {
+          logger.error(
+            "Configuration already exists. Use --force or --yes to overwrite."
+          )
+          process.exit(1)
+          return
+        } else {
+          const { overwrite } = await prompts({
+            type: "confirm",
+            name: "overwrite",
+            message: "Configuration already exists. Do you want to overwrite it?",
+            initial: false,
+          })
 
-        if (!overwrite) {
-          logger.info("Initialization cancelled")
-          process.exit(0)
+          if (!overwrite) {
+            logger.info("Initialization cancelled")
+            process.exit(0)
+            return
+          }
+          shouldOverwriteConfig = true
         }
-        shouldOverwriteConfig = true
       }
 
       spinner?.start("Checking dependencies...")
@@ -130,10 +150,30 @@ export const initCommand = new Command("init")
       await setupGlobalStyles(cwd, config, options)
       spinner?.succeed("CSS variables configured")
 
+      spinner?.start("Wiring global styles import...")
+      await ensureGlobalStyleImport(cwd, projectInfo, config, options)
+      spinner?.succeed("Global styles import configured")
+
       if (projectInfo.typescript) {
         spinner?.start("Configuring TypeScript path aliases...")
         await setupTypeScriptPaths(cwd, projectInfo)
         spinner?.succeed("TypeScript path aliases configured")
+      } else {
+        spinner?.start("Configuring JavaScript path aliases...")
+        await setupJavaScriptPaths(cwd, projectInfo)
+        spinner?.succeed("JavaScript path aliases configured")
+      }
+
+      if (projectInfo.framework === "vite") {
+        spinner?.start("Configuring Vite aliases...")
+        await ensureViteAliasSupport(cwd, projectInfo)
+        spinner?.succeed("Vite aliases configured")
+      }
+
+      if (!(await lockfileExists(cwd))) {
+        spinner?.start("Creating lockfile...")
+        await saveLockfile(cwd, createEmptyLockfile())
+        spinner?.succeed("Lockfile created")
       }
 
       if (!options.silent) {
@@ -146,5 +186,6 @@ export const initCommand = new Command("init")
         console.error(error)
       }
       process.exit(1)
+      return
     }
   })

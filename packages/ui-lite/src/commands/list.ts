@@ -1,3 +1,4 @@
+import path from "node:path"
 import chalk from "chalk"
 import { Command } from "commander"
 
@@ -6,8 +7,10 @@ import {
   getRegistrySections,
   getRegistryWrappers,
   loadBundledRegistry,
+  loadRegistry,
   type RegistryItem
 } from "../lib/registry.js"
+import { configExists, loadConfig } from "../lib/config.js"
 
 type ListType = "components" | "sections" | "wrappers" | "composites" | "all"
 
@@ -36,14 +39,18 @@ export const listCommand = new Command("list")
     "filter by type: components, sections, wrappers, composites, or all",
     "all"
   )
-  .action(async () => {
+  .option("-c, --cwd <path>", "working directory to load registry config")
+  .action(async (options: { type?: string; cwd?: string }) => {
     try {
-      const registry = await loadBundledRegistry()
+      const cwd = path.resolve(options.cwd || process.cwd())
+      const registry = (await configExists(cwd))
+        ? await loadRegistry(await loadConfig(cwd), cwd)
+        : await loadBundledRegistry()
 
       const sections = getRegistrySections(registry)
       const wrappers = getRegistryWrappers(registry)
       const composites = getRegistryComposites(registry)
-      const type = String(listCommand.opts().type || "all").toLowerCase()
+      const type = String(options.type || "all").toLowerCase()
       const filter = type as ListType
 
       if (
@@ -57,6 +64,7 @@ export const listCommand = new Command("list")
           `Invalid type: ${type}. Use components, sections, wrappers, composites, or all.`
         )
         process.exit(1)
+        return
       }
 
       console.log(chalk.bold("Registry Catalog"))

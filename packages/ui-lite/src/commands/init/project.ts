@@ -16,6 +16,8 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
     hasSrcDir,
     hasAppDir,
     hasPagesDir,
+    hasSrcAppDir,
+    hasSrcPagesDir,
     componentsDirs,
   ] = await Promise.all([
     fileExists(path.join(cwd, "package.json")),
@@ -42,6 +44,8 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
     directoryExists(path.join(cwd, "src")),
     directoryExists(path.join(cwd, "app")),
     directoryExists(path.join(cwd, "pages")),
+    directoryExists(path.join(cwd, "src", "app")),
+    directoryExists(path.join(cwd, "src", "pages")),
 
     Promise.all([
       directoryExists(path.join(cwd, "components")),
@@ -88,7 +92,8 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
     tailwind: hasTailwind,
     packageManager,
     srcDir: hasSrcDir,
-    appDir: framework === "next" && hasAppDir && !hasPagesDir,
+    appDir: framework === "next" && (hasAppDir || hasSrcAppDir),
+    pagesDir: framework === "next" && (hasPagesDir || hasSrcPagesDir),
     hasComponents: hasComponentsDir,
   }
 }
@@ -129,10 +134,20 @@ export async function validateProject(
     )
   }
 
-  if (projectInfo.framework === "next" && !projectInfo.appDir) {
-    warnings.push(
-      "Next.js Pages Router detected. App Router is recommended for new projects."
-    )
+  if (projectInfo.framework === "next") {
+    if (projectInfo.pagesDir && !projectInfo.appDir) {
+      warnings.push(
+        "Next.js Pages Router detected. App Router is recommended for new projects."
+      )
+    } else if (projectInfo.appDir && projectInfo.pagesDir) {
+      warnings.push(
+        "Next.js App + Pages routers detected. Ensure globals and routing are aligned for both."
+      )
+    } else if (!projectInfo.appDir && !projectInfo.pagesDir) {
+      warnings.push(
+        "Next.js detected without app/ or pages/ directory. Initialization may be incomplete."
+      )
+    }
   }
 
   if (projectInfo.framework === "unknown") {

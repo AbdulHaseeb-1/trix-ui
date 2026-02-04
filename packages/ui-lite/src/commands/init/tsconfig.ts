@@ -1,12 +1,7 @@
 import path from "node:path"
+import { createRequire } from "node:module"
 
-import {
-  applyEdits,
-  modify,
-  parseTree
-} from "jsonc-parser"
-
-import { directoryExists, fileExists, readFile, writeFile } from "../../lib/fs.js"
+import { directoryExists, fileExists, readFile } from "../../lib/fs.js"
 import type { ProjectInfo } from "./types.js"
 
 interface TsConfigReference {
@@ -189,48 +184,15 @@ function parseJsonc<T extends Record<string, unknown>>(
   }
 }
 
-type JsoncPath = Array<string | number>
+const PATH_ALIAS_KEY = "@/*"
 
-type JsoncUpdate = {
-  path: JsoncPath
-  value: unknown
-}
-
-function detectEol(input: string): string {
-  return input.includes("\r\n") ? "\r\n" : "\n"
-}
-
-function applyJsoncUpdates(
-  content: string,
-  updates: JsoncUpdate[]
-): { content: string; didChange: boolean } {
-  let next = content
-  let didChange = false
-  const eol = detectEol(content)
-
-  for (const update of updates) {
-    const tree = parseTree(next)
-    if (!tree) {
-      throw new Error("Invalid config: failed to parse JSON.")
-    }
-
-    const edits = modify(next, update.path, update.value, {
-      formattingOptions: {
-        insertSpaces: true,
-        tabSize: 2,
-        eol
-      }
-    })
-
-    if (edits.length === 0) {
-      continue
-    }
-
-    next = applyEdits(next, edits)
-    didChange = true
-  }
-
-  return { content: next, didChange }
+function isPathLikeSpecifier(value: string): boolean {
+  return (
+    value.startsWith(".") ||
+    value.startsWith("/") ||
+    value.startsWith("\\") ||
+    /^[A-Za-z]:[\\/]/.test(value)
+  )
 }
 
 async function readTsConfig(filePath: string): Promise<TsConfigJson> {
@@ -239,31 +201,21 @@ async function readTsConfig(filePath: string): Promise<TsConfigJson> {
 }
 
 function getCompilerOptions(
-  tsconfig: TsConfigJson
+  tsconfig: TsConfigJson,
+  filePath: string,
+  label: string
 ): TsConfigCompilerOptions {
-  if (!tsconfig.compilerOptions) {
-    tsconfig.compilerOptions = {}
+  if (tsconfig.compilerOptions === undefined) {
+    return {}
   }
 
   if (!isRecord(tsconfig.compilerOptions)) {
-    throw new Error("Invalid config: compilerOptions must be an object.")
+    throw new Error(
+      `Invalid ${label}: compilerOptions must be an object in ${path.basename(filePath)}`
+    )
   }
 
   return tsconfig.compilerOptions as TsConfigCompilerOptions
-}
-
-function getPaths(
-  compilerOptions: TsConfigCompilerOptions
-): Record<string, string[]> {
-  if (!compilerOptions.paths) {
-    compilerOptions.paths = {}
-  }
-
-  if (!isRecord(compilerOptions.paths)) {
-    throw new Error("Invalid config: compilerOptions.paths must be an object.")
-  }
-
-  return compilerOptions.paths as Record<string, string[]>
 }
 
 function computeAliasTarget(
@@ -383,61 +335,320 @@ async function resolveTsConfigTargets(cwd: string): Promise<string[]> {
   return appConfigPaths.length > 0 ? appConfigPaths : referencePaths
 }
 
-async function updateConfigFile(
+type AliasDocsLink = {
+  label: string
+  url: string
+}
+
+function getFrameworkAliasDocs(framework: ProjectInfo["framework"]): AliasDocsLink[] {
+  switch (framework) {
+    case "next":
+      return [
+        {
+          label: "Next.js docs",
+          url:
+            "https://nextjs.org/docs/app/building-your-application/configuring/absolute-imports-and-module-aliases"
+        }
+      ]
+    case "vite":
+      return [
+        {
+          label: "Vite docs",
+          url: "https://vitejs.dev/config/shared-options.html#resolve-alias"
+        }
+      ]
+    case "react":
+    case "unknown":
+    default:
+      return [
+        {
+          label: "TypeScript docs",
+          url: "https://www.typescriptlang.org/tsconfig#paths"
+        }
+      ]
+  }
+}
+
+function formatAliasSnippet(
+  baseUrl: string,
+  aliasTarget: string
+): string {
+  return `{\n  \"compilerOptions\": {\n    \"baseUrl\": \"${baseUrl}\",\n    \"paths\": {\n      \"${PATH_ALIAS_KEY}\": [\"${aliasTarget}\"]\n    }\n  }\n}`
+}
+
+function buildMissingPathAliasError(
+  label: string,
+  filePath: string,
+  projectInfo: ProjectInfo,
+  baseUrl: string
+): Error {
+  const normalizedBaseUrl = baseUrl.trim().length > 0 ? baseUrl.trim() : "."
+  const aliasTarget = computeAliasTarget(normalizedBaseUrl, projectInfo)
+  const docs = getFrameworkAliasDocs(projectInfo.framework)
+  const docsLines = docs.map((link) => `${link.label}: ${link.url}`)
+
+  const message = [
+    `Missing required path alias \"${PATH_ALIAS_KEY}\" in ${path.basename(filePath)}.`,
+    "",
+    `This project generates imports like \"@/...\". Configure a module alias in your ${label} (adjust if you use a different baseUrl):`,
+    formatAliasSnippet(normalizedBaseUrl, aliasTarget),
+    "",
+    ...docsLines
+  ].join("\n")
+
+  return new Error(message)
+}
+
+function buildMissingConfigFileError(
+  filePath: string,
+  projectInfo: ProjectInfo
+): Error {
+  const aliasTarget = computeAliasTarget(".", projectInfo)
+  const docs = getFrameworkAliasDocs(projectInfo.framework)
+  const docsLines = docs.map((link) => `${link.label}: ${link.url}`)
+
+  const message = [
+    `${path.basename(filePath)} not found.`,
+    "",
+    `Create ${path.basename(filePath)} with a \"${PATH_ALIAS_KEY}\" path alias:`,
+    formatAliasSnippet(".", aliasTarget),
+    "",
+    ...docsLines
+  ].join("\n")
+
+  return new Error(message)
+}
+
+function buildMissingBaseUrlError(
+  label: string,
+  filePath: string,
+  projectInfo: ProjectInfo
+): Error {
+  const aliasTarget = computeAliasTarget(".", projectInfo)
+  const docs = getFrameworkAliasDocs(projectInfo.framework)
+  const docsLines = docs.map((link) => `${link.label}: ${link.url}`)
+
+  const message = [
+    `Missing compilerOptions.baseUrl in ${path.basename(filePath)}.`,
+    "",
+    `A baseUrl is required for TypeScript \"paths\" mapping. Add compilerOptions.baseUrl and the \"${PATH_ALIAS_KEY}\" alias to your ${label}:`,
+    formatAliasSnippet(".", aliasTarget),
+    "",
+    ...docsLines
+  ].join("\n")
+
+  return new Error(message)
+}
+
+function buildMissingPathsObjectError(
+  label: string,
+  filePath: string,
+  projectInfo: ProjectInfo,
+  baseUrl: string
+): Error {
+  const normalizedBaseUrl = baseUrl.trim().length > 0 ? baseUrl.trim() : "."
+  const aliasTarget = computeAliasTarget(normalizedBaseUrl, projectInfo)
+  const docs = getFrameworkAliasDocs(projectInfo.framework)
+  const docsLines = docs.map((link) => `${link.label}: ${link.url}`)
+
+  const message = [
+    `Missing compilerOptions.paths in ${path.basename(filePath)}.`,
+    "",
+    `Add a \"paths\" mapping with the \"${PATH_ALIAS_KEY}\" alias to your ${label}:`,
+    formatAliasSnippet(normalizedBaseUrl, aliasTarget),
+    "",
+    ...docsLines
+  ].join("\n")
+
+  return new Error(message)
+}
+
+async function resolveExtendedConfigPath(
+  extendsValue: string,
+  fromFilePath: string,
+  label: string
+): Promise<string> {
+  const trimmed = extendsValue.trim()
+
+  if (trimmed.length === 0) {
+    throw new Error(
+      `Invalid ${label}: extends must be a non-empty string in ${path.basename(fromFilePath)}`
+    )
+  }
+
+  const baseDir = path.dirname(fromFilePath)
+
+  if (isPathLikeSpecifier(trimmed)) {
+    const resolved = path.resolve(baseDir, trimmed)
+
+    if (await fileExists(resolved)) {
+      return resolved
+    }
+
+    if (await directoryExists(resolved)) {
+      const configPath = path.join(resolved, "tsconfig.json")
+      if (await fileExists(configPath)) {
+        return configPath
+      }
+    }
+
+    if (!resolved.endsWith(".json")) {
+      const jsonPath = `${resolved}.json`
+      if (await fileExists(jsonPath)) {
+        return jsonPath
+      }
+    }
+
+    throw new Error(
+      `Unable to resolve extends path \"${extendsValue}\" from ${path.basename(fromFilePath)}`
+    )
+  }
+
+  const resolver = createRequire(fromFilePath)
+  const candidates = [
+    trimmed,
+    trimmed.endsWith(".json") ? null : `${trimmed}.json`,
+    trimmed.endsWith("/tsconfig.json") ? null : `${trimmed}/tsconfig.json`
+  ].filter((value): value is string => Boolean(value))
+
+  for (const candidate of candidates) {
+    try {
+      const resolved = resolver.resolve(candidate)
+      if (await fileExists(resolved)) {
+        return resolved
+      }
+    } catch {
+      // Try next candidate.
+    }
+  }
+
+  throw new Error(
+    `Unable to resolve extends specifier \"${extendsValue}\" from ${path.basename(fromFilePath)}`
+  )
+}
+
+function mergeCompilerOptions(
+  base: TsConfigCompilerOptions,
+  current: TsConfigCompilerOptions,
+  filePath: string,
+  label: string
+): TsConfigCompilerOptions {
+  const merged: TsConfigCompilerOptions = { ...base, ...current }
+
+  const basePaths = base.paths
+  const currentPaths = current.paths
+
+  if (basePaths === undefined && currentPaths === undefined) {
+    return merged
+  }
+
+  if (basePaths !== undefined && !isRecord(basePaths)) {
+    throw new Error(
+      `Invalid ${label}: compilerOptions.paths must be an object in ${path.basename(filePath)}`
+    )
+  }
+
+  if (currentPaths !== undefined && !isRecord(currentPaths)) {
+    throw new Error(
+      `Invalid ${label}: compilerOptions.paths must be an object in ${path.basename(filePath)}`
+    )
+  }
+
+  merged.paths = {
+    ...(isRecord(basePaths) ? (basePaths as Record<string, string[]>) : {}),
+    ...(isRecord(currentPaths) ? (currentPaths as Record<string, string[]>) : {})
+  }
+
+  return merged
+}
+
+async function resolveCompilerOptions(
+  filePath: string,
+  label: string,
+  visited: Set<string>
+): Promise<TsConfigCompilerOptions> {
+  const normalizedPath = path.resolve(filePath)
+
+  if (visited.has(normalizedPath)) {
+    throw new Error(
+      `Circular tsconfig \"extends\" detected while reading ${path.basename(filePath)}`
+    )
+  }
+
+  visited.add(normalizedPath)
+
+  const tsconfig = await readTsConfig(filePath)
+
+  let baseOptions: TsConfigCompilerOptions = {}
+  if (typeof tsconfig.extends === "string") {
+    const extendedPath = await resolveExtendedConfigPath(
+      tsconfig.extends,
+      filePath,
+      label
+    )
+    baseOptions = await resolveCompilerOptions(extendedPath, label, visited)
+  }
+
+  const currentOptions = getCompilerOptions(tsconfig, filePath, label)
+  return mergeCompilerOptions(baseOptions, currentOptions, filePath, label)
+}
+
+async function validatePathAliasConfig(
   filePath: string,
   projectInfo: ProjectInfo,
   label: string
-): Promise<boolean> {
-  const content = await readFile(filePath)
-  const tsconfig = parseJsonc<TsConfigJson>(content, filePath)
+): Promise<void> {
+  const compilerOptions = await resolveCompilerOptions(
+    filePath,
+    label,
+    new Set<string>()
+  )
 
-  const compilerOptions = getCompilerOptions(tsconfig)
   const baseUrlValue =
     typeof compilerOptions.baseUrl === "string"
       ? compilerOptions.baseUrl.trim()
       : ""
-  const effectiveBaseUrl = baseUrlValue.length > 0 ? baseUrlValue : "."
 
-  const updates: JsoncUpdate[] = []
-
-  if (!compilerOptions.baseUrl || baseUrlValue.length === 0) {
-    updates.push({
-      path: ["compilerOptions", "baseUrl"],
-      value: effectiveBaseUrl
-    })
+  if (baseUrlValue.length === 0) {
+    throw buildMissingBaseUrlError(label, filePath, projectInfo)
   }
 
-  const paths = getPaths(compilerOptions)
-  const existingAlias = paths["@/*"]
+  if (compilerOptions.paths === undefined) {
+    throw buildMissingPathsObjectError(
+      label,
+      filePath,
+      projectInfo,
+      baseUrlValue
+    )
+  }
+
+  if (!isRecord(compilerOptions.paths)) {
+    throw new Error(
+      `Invalid ${label}: compilerOptions.paths must be an object in ${path.basename(filePath)}`
+    )
+  }
+
+  const pathsRecord = compilerOptions.paths as Record<string, unknown>
+  const existingAlias = pathsRecord[PATH_ALIAS_KEY]
 
   if (existingAlias === undefined) {
-    const aliasTarget = computeAliasTarget(
-      effectiveBaseUrl,
-      projectInfo
+    throw buildMissingPathAliasError(
+      label,
+      filePath,
+      projectInfo,
+      baseUrlValue
     )
-    updates.push({
-      path: ["compilerOptions", "paths", "@/*"],
-      value: [aliasTarget]
-    })
-  } else if (
+  }
+
+  if (
     !Array.isArray(existingAlias) ||
+    existingAlias.length === 0 ||
     existingAlias.some((value) => typeof value !== "string")
   ) {
     throw new Error(
-      `Invalid ${label}: compilerOptions.paths["@/*"] must be an array of strings in ${path.basename(filePath)}`
+      `Invalid ${label}: compilerOptions.paths[\"${PATH_ALIAS_KEY}\"] must be a non-empty array of strings in ${path.basename(filePath)}`
     )
   }
-
-  if (updates.length === 0) {
-    return false
-  }
-
-  const result = applyJsoncUpdates(content, updates)
-  if (result.didChange) {
-    await writeFile(filePath, result.content)
-  }
-
-  return result.didChange
 }
 
 export async function setupTypeScriptPaths(
@@ -452,14 +663,14 @@ export async function setupTypeScriptPaths(
 
   if (targets.length === 0) {
     throw new Error(
-      "No tsconfig files found for TypeScript path alias setup."
+      "No tsconfig files found to validate TypeScript path aliases."
     )
   }
 
   const uniqueTargets = Array.from(new Set(targets))
 
   for (const target of uniqueTargets) {
-    await updateConfigFile(target, projectInfo, "tsconfig")
+    await validatePathAliasConfig(target, projectInfo, "tsconfig")
   }
 }
 
@@ -474,22 +685,8 @@ export async function setupJavaScriptPaths(
   const jsconfigPath = path.join(cwd, "jsconfig.json")
 
   if (!(await fileExists(jsconfigPath))) {
-    const aliasTarget = computeAliasTarget(".", projectInfo)
-    const content = JSON.stringify(
-      {
-        compilerOptions: {
-          baseUrl: ".",
-          paths: {
-            "@/*": [aliasTarget]
-          }
-        }
-      },
-      null,
-      2
-    )
-    await writeFile(jsconfigPath, content + "\n")
-    return
+    throw buildMissingConfigFileError(jsconfigPath, projectInfo)
   }
 
-  await updateConfigFile(jsconfigPath, projectInfo, "jsconfig")
+  await validatePathAliasConfig(jsconfigPath, projectInfo, "jsconfig")
 }

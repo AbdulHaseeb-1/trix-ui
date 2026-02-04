@@ -139,7 +139,10 @@ describe("integration CLI flows", () => {
         path.join(cwd, "tsconfig.json"),
         `{
   "compilerOptions": {
-    "baseUrl": "."
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"]
+    }
   }
 }`
       )

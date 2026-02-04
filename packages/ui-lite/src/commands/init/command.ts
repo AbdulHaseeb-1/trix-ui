@@ -155,13 +155,13 @@ export const initCommand = new Command("init")
       spinner?.succeed("Global styles import configured")
 
       if (projectInfo.typescript) {
-        spinner?.start("Configuring TypeScript path aliases...")
+        spinner?.start("Validating TypeScript path alias...")
         await setupTypeScriptPaths(cwd, projectInfo)
-        spinner?.succeed("TypeScript path aliases configured")
+        spinner?.succeed("TypeScript path alias validated")
       } else {
-        spinner?.start("Configuring JavaScript path aliases...")
+        spinner?.start("Validating JavaScript path alias...")
         await setupJavaScriptPaths(cwd, projectInfo)
-        spinner?.succeed("JavaScript path aliases configured")
+        spinner?.succeed("JavaScript path alias validated")
       }
 
       if (projectInfo.framework === "vite") {

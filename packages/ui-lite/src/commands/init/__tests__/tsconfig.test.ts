@@ -11,13 +11,11 @@ import { setupTypeScriptPaths } from "../tsconfig.js"
 import type { ProjectInfo } from "../types.js"
 
 describe("tsconfig setup", () => {
-  it("preserves comments and adds alias path", async () => {
+  it("throws with guidance when alias is missing", async () => {
     const cwd = await createTempDir("trix-ui-tsconfig-")
     try {
       const tsconfigPath = path.join(cwd, "tsconfig.json")
-      await writeFile(
-        tsconfigPath,
-        `{
+      const original = `{
   // comment
   "compilerOptions": {
     "baseUrl": ".",
@@ -26,7 +24,44 @@ describe("tsconfig setup", () => {
     },
   },
 }`
+      await writeFile(tsconfigPath, original)
+
+      const projectInfo: ProjectInfo = {
+        framework: "next",
+        typescript: true,
+        tailwind: true,
+        packageManager: "npm",
+        srcDir: false,
+        appDir: false,
+        pagesDir: false,
+        hasComponents: false
+      }
+
+      await expect(setupTypeScriptPaths(cwd, projectInfo)).rejects.toThrow(
+        "nextjs.org/docs"
       )
+
+      const content = await fs.readFile(tsconfigPath, "utf-8")
+      expect(content).toContain("// comment")
+      expect(content).toBe(original)
+    } finally {
+      await removeDir(cwd)
+    }
+  })
+
+  it("passes when alias exists", async () => {
+    const cwd = await createTempDir("trix-ui-tsconfig-")
+    try {
+      const tsconfigPath = path.join(cwd, "tsconfig.json")
+      const original = `{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"]
+    }
+  }
+}`
+      await writeFile(tsconfigPath, original)
 
       const projectInfo: ProjectInfo = {
         framework: "react",
@@ -39,11 +74,10 @@ describe("tsconfig setup", () => {
         hasComponents: false
       }
 
-      await setupTypeScriptPaths(cwd, projectInfo)
+      await expect(setupTypeScriptPaths(cwd, projectInfo)).resolves.toBeUndefined()
 
       const content = await fs.readFile(tsconfigPath, "utf-8")
-      expect(content).toContain("// comment")
-      expect(content).toContain('"@/*"')
+      expect(content).toBe(original)
     } finally {
       await removeDir(cwd)
     }

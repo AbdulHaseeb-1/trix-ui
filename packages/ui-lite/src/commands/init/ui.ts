@@ -2,6 +2,12 @@ import chalk from "chalk"
 
 import type { InitConfig, ProjectInfo } from "./types.js"
 
+/**
+ * Print a quick, human-readable summary of the detected project.
+ *
+ * This is shown before any files are written so users can sanity-check the
+ * detected framework/router layout.
+ */
 export function displayProjectInfo(projectInfo: ProjectInfo): void {
   console.log("\n" + chalk.bold("Project Information:"))
   console.log(chalk.gray("\u00c4".repeat(50)))
@@ -37,6 +43,9 @@ export function displayProjectInfo(projectInfo: ProjectInfo): void {
   console.log(chalk.gray("\u00c4".repeat(50)) + "\n")
 }
 
+/**
+ * Print the final "you're ready" message and a few follow-up steps.
+ */
 export function displaySuccessMessage(
   projectInfo: ProjectInfo,
   config: InitConfig

@@ -29,6 +29,7 @@ export const setupTypeScriptPaths: Mock = vi.fn()
 export const setupJavaScriptPaths: Mock = vi.fn()
 export const ensureGlobalStyleImport: Mock = vi.fn()
 export const ensureViteAliasSupport: Mock = vi.fn()
+export const ensureInitProjectFiles: Mock = vi.fn()
 
 // UI messaging.
 export const displayProjectInfo: Mock = vi.fn()
@@ -88,6 +89,10 @@ vi.mock("../style-imports.js", () => ({
 
 vi.mock("../vite.js", () => ({
   ensureViteAliasSupport
+}))
+
+vi.mock("../project-files.js", () => ({
+  ensureInitProjectFiles
 }))
 
 vi.mock("../ui.js", () => ({

@@ -3,6 +3,7 @@ import path from "node:path"
 
 import { fileExists, writeFile } from "../../lib/fs.js"
 import { logger } from "../../lib/logger.js"
+import { collectDependencies, readPackageJson } from "./package-json.js"
 import type { ProjectInfo } from "./types.js"
 
 const VITE_CONFIG_FILES = [
@@ -12,21 +13,45 @@ const VITE_CONFIG_FILES = [
   "vite.config.cjs"
 ]
 
+/**
+ * Ensure Vite projects can resolve `@/*` imports during local development/build.
+ *
+ * This is a best-effort edit of an existing Vite config:
+ * - Enables `vite-tsconfig-paths` when installed
+ * - Adds a `resolve.alias` entry for `@` → project root (or `src/`)
+ *
+ * If we can't confidently patch the file, we log a warning and move on.
+ */
 export async function ensureViteAliasSupport(
   cwd: string,
-  projectInfo: ProjectInfo
+  projectInfo: ProjectInfo,
+  options?: { shouldLog?: boolean }
 ): Promise<void> {
   if (projectInfo.framework !== "vite") {
     return
   }
 
+  const shouldLog = options?.shouldLog ?? true
+
   try {
+    const hasViteTsconfigPathsDependency = await (async (): Promise<boolean> => {
+      try {
+        const packageJson = await readPackageJson(cwd)
+        const dependencies = collectDependencies(packageJson)
+        return Boolean(dependencies["vite-tsconfig-paths"])
+      } catch {
+        return false
+      }
+    })()
+
     const configPath = await findExistingFile(
       VITE_CONFIG_FILES.map((file) => path.join(cwd, file))
     )
 
     if (!configPath) {
-      logger.warn("Vite config not found. Skipping alias setup.")
+      if (shouldLog) {
+        logger.warn("Vite config not found. Skipping alias setup.")
+      }
       return
     }
 
@@ -37,18 +62,27 @@ export async function ensureViteAliasSupport(
 
     let next = content
     const needsPlugin = !next.includes("tsconfigPaths(")
-    if (needsPlugin) {
+    if (needsPlugin && hasViteTsconfigPathsDependency) {
       const withImport = next.includes("vite-tsconfig-paths")
         ? next
         : insertImport(next, isCommonJs)
       const withPlugin = insertPlugin(withImport)
-      if (withPlugin === next) {
-        logger.warn(
-          { configPath },
-          "Unable to auto-inject vite-tsconfig-paths. Please add it manually."
-        )
+      if (withPlugin === withImport) {
+        if (shouldLog) {
+          logger.warn(
+            { configPath },
+            "Unable to auto-inject vite-tsconfig-paths. Please add it manually."
+          )
+        }
       } else {
         next = withPlugin
+      }
+    } else if (needsPlugin && !hasViteTsconfigPathsDependency) {
+      if (shouldLog) {
+        logger.warn(
+          { configPath },
+          "vite-tsconfig-paths is not installed. Skipping plugin injection."
+        )
       }
     }
 
@@ -60,13 +94,18 @@ export async function ensureViteAliasSupport(
 
     await writeFile(configPath, next)
   } catch (error) {
-    logger.warn(
-      { error: (error as Error).message },
-      "Failed to update Vite config for aliases."
-    )
+    if (shouldLog) {
+      logger.warn(
+        { error: (error as Error).message },
+        "Failed to update Vite config for aliases."
+      )
+    }
   }
 }
 
+/**
+ * Return the first existing file path from the given candidates.
+ */
 async function findExistingFile(candidates: string[]): Promise<string | null> {
   for (const candidate of candidates) {
     if (await fileExists(candidate)) {
@@ -77,6 +116,9 @@ async function findExistingFile(candidates: string[]): Promise<string | null> {
   return null
 }
 
+/**
+ * Insert an import/require for `vite-tsconfig-paths` near the top of the config.
+ */
 function insertImport(content: string, useCommonJs: boolean): string {
   const importStatement = useCommonJs
     ? "const tsconfigPaths = require(\"vite-tsconfig-paths\")"
@@ -106,6 +148,9 @@ function insertImport(content: string, useCommonJs: boolean): string {
   return `${importStatement}\n\n${content}`
 }
 
+/**
+ * Ensure `tsconfigPaths()` is included in the Vite `plugins` array.
+ */
 function insertPlugin(content: string): string {
   if (content.includes("tsconfigPaths(")) {
     return content
@@ -124,6 +169,9 @@ function insertPlugin(content: string): string {
   return insertObjectProperty(content, braceIndex, `\n  plugins: [tsconfigPaths()],`)
 }
 
+/**
+ * Insert a property into the root config object given the index of its `{`.
+ */
 function insertObjectProperty(
   content: string,
   braceIndex: number,
@@ -138,6 +186,12 @@ function insertObjectProperty(
   )
 }
 
+/**
+ * Ensure the Vite config has an `@` alias that matches init's path alias expectations.
+ *
+ * The alias points to project root (or `src/`) and is written using an expression
+ * that's valid for the module format (CJS `__dirname` vs ESM `import.meta.url`).
+ */
 function ensureAlias(
   content: string,
   projectInfo: ProjectInfo,
@@ -164,6 +218,9 @@ function ensureAlias(
   return withAlias
 }
 
+/**
+ * Quick check for an existing `@` alias definition (object or array form).
+ */
 function hasAtAlias(content: string): boolean {
   if (/(find\s*:\s*['"]@['"])/.test(content)) {
     return true
@@ -172,6 +229,9 @@ function hasAtAlias(content: string): boolean {
   return /['"]@['"]\s*:/.test(content)
 }
 
+/**
+ * Ensure `path` is available in CommonJS configs so we can use `path.resolve(...)`.
+ */
 function ensureCommonJsPathImport(content: string): string {
   if (/require\(["']node:path["']\)/.test(content)) {
     return content
@@ -189,6 +249,9 @@ function ensureCommonJsPathImport(content: string): string {
   return `const path = require("node:path")\n${content}`
 }
 
+/**
+ * Ensure ESM configs import `fileURLToPath` so we can build an absolute alias path.
+ */
 function ensureEsmUrlImport(content: string): string {
   if (content.includes("fileURLToPath")) {
     return content
@@ -198,6 +261,9 @@ function ensureEsmUrlImport(content: string): string {
   return insertImportStatement(content, importStatement)
 }
 
+/**
+ * Insert an `@` alias into the config in whichever shape it already uses.
+ */
 function insertAlias(content: string, aliasExpression: string): string {
   const aliasObject = /alias\s*:\s*\{/.exec(content)
   if (aliasObject) {
@@ -241,6 +307,9 @@ function insertAlias(content: string, aliasExpression: string): string {
   )
 }
 
+/**
+ * Add an import statement after the last existing import (or at the top).
+ */
 function insertImportStatement(content: string, statement: string): string {
   if (content.includes(statement)) {
     return content
@@ -262,6 +331,12 @@ function insertImportStatement(content: string, statement: string): string {
   return `${statement}\n${content}`
 }
 
+/**
+ * Find the index of the opening `{` for the exported Vite config object.
+ *
+ * Supports common patterns (`defineConfig({})`, `export default {}`, `module.exports = {}`).
+ * Returns `-1` when the file isn't in a shape we know how to patch safely.
+ */
 function findConfigObjectBrace(content: string): number {
   const directDefineConfig = /defineConfig\s*\(\s*\{/.exec(content)
   if (directDefineConfig) {

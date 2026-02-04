@@ -32,6 +32,13 @@ const REACT_ENTRY_FILES = [
   "src/index.js"
 ]
 
+/**
+ * Best-effort wiring for global styles.
+ *
+ * Depending on the framework, we try to insert an `import "<globals>"` into the
+ * most likely entry point (Next.js layout/_app, or a React entry file). Failures
+ * are logged as warnings and do not block init.
+ */
 export async function ensureGlobalStyleImport(
   cwd: string,
   projectInfo: ProjectInfo,
@@ -64,6 +71,11 @@ export async function ensureGlobalStyleImport(
   }
 }
 
+/**
+ * Ensure Next.js App Router projects import globals from their root `layout`.
+ *
+ * If no layout file is found, a minimal one is created.
+ */
 async function ensureNextAppLayoutImport(
   cwd: string,
   projectInfo: ProjectInfo,
@@ -91,6 +103,11 @@ async function ensureNextAppLayoutImport(
   await writeFile(nextLayoutPath, content)
 }
 
+/**
+ * Ensure Next.js Pages Router projects import globals from `_app`.
+ *
+ * If no `_app` file is found, a minimal one is created.
+ */
 async function ensureNextPagesAppImport(
   cwd: string,
   projectInfo: ProjectInfo,
@@ -118,6 +135,11 @@ async function ensureNextPagesAppImport(
   await writeFile(nextAppPath, content)
 }
 
+/**
+ * Ensure a React entry file imports the global stylesheet.
+ *
+ * Throws if we can't find a conventional entry file to edit.
+ */
 async function ensureReactEntryImport(
   cwd: string,
   stylesPath: string
@@ -133,6 +155,11 @@ async function ensureReactEntryImport(
   await ensureImportInFile(entryPath, stylesPath)
 }
 
+/**
+ * Resolve the effective Next.js App Router directory (`src/app` vs `app`).
+ *
+ * If neither exists yet, `src/app` is returned so callers have a stable target.
+ */
 async function resolveNextAppDir(cwd: string): Promise<string> {
   const candidates = [path.join(cwd, "src", "app"), path.join(cwd, "app")]
   for (const candidate of candidates) {
@@ -144,6 +171,11 @@ async function resolveNextAppDir(cwd: string): Promise<string> {
   return candidates[0]
 }
 
+/**
+ * Resolve the effective Next.js Pages Router directory (`src/pages` vs `pages`).
+ *
+ * If neither exists yet, `src/pages` is returned so callers have a stable target.
+ */
 async function resolveNextPagesDir(cwd: string): Promise<string> {
   const candidates = [path.join(cwd, "src", "pages"), path.join(cwd, "pages")]
   for (const candidate of candidates) {
@@ -155,6 +187,9 @@ async function resolveNextPagesDir(cwd: string): Promise<string> {
   return candidates[0]
 }
 
+/**
+ * Return the first existing file from a list of candidates.
+ */
 async function findExistingFile(candidates: string[]): Promise<string | null> {
   for (const candidate of candidates) {
     if (await fileExists(candidate)) {
@@ -165,6 +200,11 @@ async function findExistingFile(candidates: string[]): Promise<string | null> {
   return null
 }
 
+/**
+ * Convert an absolute target file into a relative import specifier from `fromFile`.
+ *
+ * Output always uses POSIX separators to match bundler expectations.
+ */
 function toRelativeImport(fromFile: string, targetFile: string): string {
   let relativePath = path.relative(path.dirname(fromFile), targetFile)
   relativePath = relativePath.replace(/\\/g, "/")
@@ -176,6 +216,9 @@ function toRelativeImport(fromFile: string, targetFile: string): string {
   return relativePath
 }
 
+/**
+ * Insert a global style import into a source file if it isn't already present.
+ */
 async function ensureImportInFile(
   filePath: string,
   stylesPath: string
@@ -191,6 +234,12 @@ async function ensureImportInFile(
   await writeFile(filePath, updated)
 }
 
+/**
+ * Check whether the file already imports the global stylesheet.
+ *
+ * We accept either an exact match (the computed relative path) or any import of
+ * a `globals.css` file to avoid duplicate globals.
+ */
 function hasStyleImport(content: string, importPath: string): boolean {
   const escaped = importPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   if (new RegExp(`['"]${escaped}['"]`).test(content)) {
@@ -200,6 +249,12 @@ function hasStyleImport(content: string, importPath: string): boolean {
   return /['"][^'"]*globals\.css['"]/.test(content)
 }
 
+/**
+ * Add `import "<path>"` near the top of a module without breaking directives.
+ *
+ * The import is placed after a shebang and `"use client/server"` directives, and
+ * after any existing import block when present.
+ */
 function insertStyleImport(content: string, importPath: string): string {
   const eol = content.includes("\r\n") ? "\r\n" : "\n"
   const lines = content.split(/\r?\n/)

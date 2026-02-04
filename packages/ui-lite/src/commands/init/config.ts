@@ -3,6 +3,13 @@ import path from "node:path"
 import { DEFAULT_CONFIG } from "../../lib/config.js"
 import type { InitConfig, InitOptions, ProjectInfo } from "./types.js"
 
+/**
+ * Build the `trix-ui` init config for the detected project.
+ *
+ * The returned paths intentionally follow common conventions (`src/` projects,
+ * Next.js App/Pages router layouts, TS vs JS utils entry) so the rest of init
+ * can write files without guessing.
+ */
 export function createConfig(
   projectInfo: ProjectInfo,
   options: InitOptions
@@ -27,6 +34,12 @@ export function createConfig(
   }
 }
 
+/**
+ * Pick the default location for the project's global stylesheet.
+ *
+ * Next.js uses different conventions depending on router; everything else falls
+ * back to `<baseDir>/globals.css`.
+ */
 function resolveStylesPath(
   projectInfo: ProjectInfo,
   baseDir: string

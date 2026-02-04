@@ -6,6 +6,12 @@ import { directoryExists } from "./filesystem.js"
 import { collectDependencies, readPackageJson } from "./package-json.js"
 import type { PackageManager, ProjectInfo, ValidationResult } from "./types.js"
 
+/**
+ * Infer the project's shape (framework, TS, Tailwind, common directories) from `cwd`.
+ *
+ * The result drives init decisions like which config templates to write and where
+ * to place `globals.css`.
+ */
 export async function detectProject(cwd: string): Promise<ProjectInfo> {
   const [
     hasPackageJson,
@@ -62,7 +68,8 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
   const hasNextConfig = nextConfigs.some(Boolean)
   const hasViteConfig = viteConfigs.some(Boolean)
   // const hasPostCssConfig = postCssConfigs.some(Boolean)
-  const hasComponentsDir = componentsDirs.some(Boolean)
+  const [hasRootComponentsDir, hasSrcComponentsDir] = componentsDirs
+  const hasComponentsDir = hasRootComponentsDir || hasSrcComponentsDir
 
   const packageJson = await readPackageJson(cwd)
   const dependencies = collectDependencies(packageJson)
@@ -78,10 +85,11 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
   }
 
   const hasTailwind = Boolean(
-    dependencies.tailwindcss ||
-    dependencies["@tailwindcss/postcss"] ||
-    dependencies["@tailwindcss/vite"]
+    dependencies["@tailwindcss/postcss"] || dependencies["@tailwindcss/vite"]
   )
+
+  const usesSrcDir =
+    framework === "next" ? hasSrcAppDir || hasSrcPagesDir : hasSrcDir
 
   const detectedPm = await detect({ cwd })
   const packageManager: PackageManager = (detectedPm as PackageManager) ?? "npm"
@@ -91,13 +99,19 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
     typescript: hasTsConfig,
     tailwind: hasTailwind,
     packageManager,
-    srcDir: hasSrcDir,
+    srcDir: usesSrcDir,
     appDir: framework === "next" && (hasAppDir || hasSrcAppDir),
     pagesDir: framework === "next" && (hasPagesDir || hasSrcPagesDir),
     hasComponents: hasComponentsDir,
   }
 }
 
+/**
+ * Validate that the project is compatible with `trix-ui init`.
+ *
+ * Returns hard errors for missing requirements (React/ReactDOM) and softer
+ * warnings for common footguns (missing TS types, mixed Next.js routers).
+ */
 export async function validateProject(
   cwd: string,
   projectInfo: ProjectInfo

@@ -8,6 +8,22 @@ import type {
   ProjectInfo
 } from "./types.js"
 
+function parseMajorVersion(value: string): number | null {
+  const match = value.match(/(\d+)/)
+  if (!match) {
+    return null
+  }
+
+  const parsed = Number.parseInt(match[1], 10)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+/**
+ * Determine which packages init expects and which are missing from the project.
+ *
+ * The list is intentionally small and framework-aware (e.g. Vite gets
+ * `vite-tsconfig-paths`; projects without Tailwind get Tailwind + PostCSS).
+ */
 export async function checkDependencies(
   cwd: string,
   projectInfo: ProjectInfo
@@ -15,7 +31,7 @@ export async function checkDependencies(
   const packageJson = await readPackageJson(cwd)
   const allDeps = collectDependencies(packageJson)
 
-  const required: string[] = []
+  const required: string[] = ["clsx", "tailwind-merge"]
   const devDependencies = projectInfo.tailwind
     ? []
     : ["tailwindcss", "@tailwindcss/postcss"]
@@ -29,6 +45,15 @@ export async function checkDependencies(
     ...devDependencies.filter((dep) => !allDeps[dep])
   ]
 
+  const tailwindRange =
+    packageJson.devDependencies?.tailwindcss ?? packageJson.dependencies?.tailwindcss
+  const tailwindMajor =
+    typeof tailwindRange === "string" ? parseMajorVersion(tailwindRange) : null
+  const shouldUpgradeTailwind = !projectInfo.tailwind && tailwindMajor !== null && tailwindMajor < 4
+  if (shouldUpgradeTailwind && !missing.includes("tailwindcss")) {
+    missing.push("tailwindcss")
+  }
+
   return {
     required,
     devDependencies,
@@ -36,6 +61,11 @@ export async function checkDependencies(
   }
 }
 
+/**
+ * Ask the user whether missing dependencies should be installed.
+ *
+ * `--yes` callers should skip this and install automatically.
+ */
 export async function confirmInstallation(
   dependencies: DependencyInstallation
 ): Promise<boolean> {
@@ -49,6 +79,12 @@ export async function confirmInstallation(
   return shouldInstall
 }
 
+/**
+ * Install missing runtime and dev dependencies with the project's package manager.
+ *
+ * Uses the shared spinner (when provided) for consistent CLI output. Throws if
+ * the install command fails so the caller can exit with a clear status code.
+ */
 export async function installDependencies(
   cwd: string,
   projectInfo: ProjectInfo,

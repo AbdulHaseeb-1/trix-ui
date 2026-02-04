@@ -24,10 +24,16 @@ interface TsConfigJson {
   [key: string]: unknown
 }
 
+/**
+ * Narrow an unknown value to a plain object record.
+ */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
+/**
+ * Normalize a `baseUrl`-style path segment for POSIX comparisons.
+ */
 function normalizePathSegment(value: string): string {
   const normalized = path.posix
     .normalize(value.replace(/\\/g, "/").trim())
@@ -36,6 +42,9 @@ function normalizePathSegment(value: string): string {
   return normalized.length > 0 ? normalized : "."
 }
 
+/**
+ * Check whether the character at `index` is escaped (odd number of backslashes).
+ */
 function isEscaped(input: string, index: number): boolean {
   let slashCount = 0
   for (let i = index - 1; i >= 0 && input[i] === "\\"; i -= 1) {
@@ -44,6 +53,11 @@ function isEscaped(input: string, index: number): boolean {
   return slashCount % 2 === 1
 }
 
+/**
+ * Find the next non-whitespace, non-comment character after `startIndex`.
+ *
+ * Used to detect trailing commas in JSONC.
+ */
 function findNextMeaningfulChar(
   input: string,
   startIndex: number
@@ -89,6 +103,12 @@ function findNextMeaningfulChar(
   return ""
 }
 
+/**
+ * Convert JSONC (comments + trailing commas) into strict JSON.
+ *
+ * This keeps parsing local and dependency-free while still accepting typical
+ * `tsconfig.json` formatting.
+ */
 function sanitizeJsonc(input: string): string {
   let output = ""
   let index = 0
@@ -162,6 +182,9 @@ function sanitizeJsonc(input: string): string {
   return output
 }
 
+/**
+ * Parse JSONC and surface filename context on errors.
+ */
 function parseJsonc<T extends Record<string, unknown>>(
   content: string,
   filePath: string
@@ -186,6 +209,9 @@ function parseJsonc<T extends Record<string, unknown>>(
 
 const PATH_ALIAS_KEY = "@/*"
 
+/**
+ * Check whether an `extends` specifier looks like a path (vs a package name).
+ */
 function isPathLikeSpecifier(value: string): boolean {
   return (
     value.startsWith(".") ||
@@ -195,11 +221,17 @@ function isPathLikeSpecifier(value: string): boolean {
   )
 }
 
+/**
+ * Read and parse a tsconfig/jsconfig file (JSONC supported).
+ */
 async function readTsConfig(filePath: string): Promise<TsConfigJson> {
   const content = await readFile(filePath)
   return parseJsonc<TsConfigJson>(content, filePath)
 }
 
+/**
+ * Extract and validate `compilerOptions` as an object.
+ */
 function getCompilerOptions(
   tsconfig: TsConfigJson,
   filePath: string,
@@ -218,6 +250,12 @@ function getCompilerOptions(
   return tsconfig.compilerOptions as TsConfigCompilerOptions
 }
 
+/**
+ * Compute the expected `paths["@/*"]` target for a given `baseUrl`.
+ *
+ * The value depends on whether the project uses a `src/` directory and how the
+ * config's `baseUrl` is set.
+ */
 function computeAliasTarget(
   baseUrl: string,
   projectInfo: ProjectInfo
@@ -239,6 +277,9 @@ function computeAliasTarget(
   return `${relative}/*`
 }
 
+/**
+ * Heuristic: pick the config that looks like an "app" tsconfig in reference setups.
+ */
 function isLikelyAppConfig(tsconfig: TsConfigJson): boolean {
   if (Array.isArray(tsconfig.include)) {
     const hasSrc = tsconfig.include.some(
@@ -264,6 +305,9 @@ function isLikelyAppConfig(tsconfig: TsConfigJson): boolean {
   )
 }
 
+/**
+ * Resolve `references[].path` entries to concrete `tsconfig.json` file paths.
+ */
 async function resolveReferencePaths(
   cwd: string,
   references: TsConfigReference[]
@@ -301,6 +345,11 @@ async function resolveReferencePaths(
   return resolved
 }
 
+/**
+ * Determine which tsconfig files should be validated for path aliases.
+ *
+ * Supports both single-config projects and TS project references.
+ */
 async function resolveTsConfigTargets(cwd: string): Promise<string[]> {
   const rootPath = path.join(cwd, "tsconfig.json")
 
@@ -340,6 +389,9 @@ type AliasDocsLink = {
   url: string
 }
 
+/**
+ * Provide relevant docs links for alias configuration based on the framework.
+ */
 function getFrameworkAliasDocs(framework: ProjectInfo["framework"]): AliasDocsLink[] {
   switch (framework) {
     case "next":
@@ -369,6 +421,9 @@ function getFrameworkAliasDocs(framework: ProjectInfo["framework"]): AliasDocsLi
   }
 }
 
+/**
+ * Format a minimal JSON snippet used in error messages.
+ */
 function formatAliasSnippet(
   baseUrl: string,
   aliasTarget: string
@@ -376,6 +431,9 @@ function formatAliasSnippet(
   return `{\n  \"compilerOptions\": {\n    \"baseUrl\": \"${baseUrl}\",\n    \"paths\": {\n      \"${PATH_ALIAS_KEY}\": [\"${aliasTarget}\"]\n    }\n  }\n}`
 }
 
+/**
+ * Create an error explaining how to add the required `@/*` path alias.
+ */
 function buildMissingPathAliasError(
   label: string,
   filePath: string,
@@ -399,6 +457,9 @@ function buildMissingPathAliasError(
   return new Error(message)
 }
 
+/**
+ * Error for missing `jsconfig.json` when validating a JS project.
+ */
 function buildMissingConfigFileError(
   filePath: string,
   projectInfo: ProjectInfo
@@ -419,6 +480,9 @@ function buildMissingConfigFileError(
   return new Error(message)
 }
 
+/**
+ * Error for missing `compilerOptions.baseUrl`, which is required for `paths`.
+ */
 function buildMissingBaseUrlError(
   label: string,
   filePath: string,
@@ -440,6 +504,9 @@ function buildMissingBaseUrlError(
   return new Error(message)
 }
 
+/**
+ * Error for missing `compilerOptions.paths`.
+ */
 function buildMissingPathsObjectError(
   label: string,
   filePath: string,
@@ -463,6 +530,11 @@ function buildMissingPathsObjectError(
   return new Error(message)
 }
 
+/**
+ * Resolve a tsconfig `extends` value to an absolute config file path.
+ *
+ * Supports relative/absolute paths as well as Node-resolvable specifiers.
+ */
 async function resolveExtendedConfigPath(
   extendsValue: string,
   fromFilePath: string,
@@ -527,6 +599,9 @@ async function resolveExtendedConfigPath(
   )
 }
 
+/**
+ * Merge compiler options from an `extends` chain, combining `paths` objects.
+ */
 function mergeCompilerOptions(
   base: TsConfigCompilerOptions,
   current: TsConfigCompilerOptions,
@@ -562,6 +637,9 @@ function mergeCompilerOptions(
   return merged
 }
 
+/**
+ * Resolve `compilerOptions` for a config file, following `extends` recursively.
+ */
 async function resolveCompilerOptions(
   filePath: string,
   label: string,
@@ -593,6 +671,9 @@ async function resolveCompilerOptions(
   return mergeCompilerOptions(baseOptions, currentOptions, filePath, label)
 }
 
+/**
+ * Validate that a config file defines `baseUrl`, `paths`, and the `@/*` mapping.
+ */
 async function validatePathAliasConfig(
   filePath: string,
   projectInfo: ProjectInfo,
@@ -651,6 +732,11 @@ async function validatePathAliasConfig(
   }
 }
 
+/**
+ * Validate TypeScript path aliases across the project's relevant tsconfig files.
+ *
+ * When project references are used, we validate each referenced app config.
+ */
 export async function setupTypeScriptPaths(
   cwd: string,
   projectInfo: ProjectInfo
@@ -674,6 +760,9 @@ export async function setupTypeScriptPaths(
   }
 }
 
+/**
+ * Validate `jsconfig.json` path aliases for non-TypeScript projects.
+ */
 export async function setupJavaScriptPaths(
   cwd: string,
   projectInfo: ProjectInfo

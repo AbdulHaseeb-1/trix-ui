@@ -27,6 +27,11 @@ const POSTCSS_CONFIG_FILES = [
   "postcss.config.ts"
 ]
 
+/**
+ * Ensure Tailwind + PostCSS config files exist for the target project.
+ *
+ * Existing configs are respected unless `--force` is used.
+ */
 export async function setupTailwind(
   cwd: string,
   projectInfo: ProjectInfo,
@@ -38,6 +43,12 @@ export async function setupTailwind(
   await ensurePostcssConfig(cwd, moduleFormat, options)
 }
 
+/**
+ * Write the global CSS variables file referenced by the init config.
+ *
+ * If the file already contains common variable names and `--force` isn't set,
+ * we leave it untouched.
+ */
 export async function setupGlobalStyles(
   cwd: string,
   config: InitConfig,
@@ -64,6 +75,11 @@ export async function setupGlobalStyles(
   await writeFile(stylesPath, finalStyles)
 }
 
+/**
+ * Decide whether config files should be written as ESM (`export default`) or CJS.
+ *
+ * The check is based on `package.json#type` and falls back to CommonJS.
+ */
 async function resolveModuleFormat(cwd: string): Promise<ModuleFormat> {
   try {
     const pkg = await readPackageJson(cwd)
@@ -73,6 +89,9 @@ async function resolveModuleFormat(cwd: string): Promise<ModuleFormat> {
   }
 }
 
+/**
+ * Return the first Tailwind/PostCSS config file that already exists in `cwd`.
+ */
 async function findExistingConfig(
   cwd: string,
   candidates: string[]
@@ -87,6 +106,9 @@ async function findExistingConfig(
   return null
 }
 
+/**
+ * Create or overwrite `tailwind.config.*` as needed for the current project.
+ */
 async function ensureTailwindConfig(
   cwd: string,
   projectInfo: ProjectInfo,
@@ -113,6 +135,9 @@ async function ensureTailwindConfig(
   await writeFileSafe(configPath, content, Boolean(options.force))
 }
 
+/**
+ * Create or overwrite `postcss.config.*` as needed for the current project.
+ */
 async function ensurePostcssConfig(
   cwd: string,
   moduleFormat: ModuleFormat,
@@ -134,6 +159,11 @@ async function ensurePostcssConfig(
   await writeFileSafe(configPath, content, Boolean(options.force))
 }
 
+/**
+ * Generate the Tailwind config file content.
+ *
+ * Uses the project's framework to choose sensible `content` globs.
+ */
 function buildTailwindConfig(
   projectInfo: ProjectInfo,
   moduleFormat: ModuleFormat
@@ -160,6 +190,9 @@ function buildTailwindConfig(
   return `module.exports = ${configObject}\n`
 }
 
+/**
+ * Generate the PostCSS config file content for Tailwind.
+ */
 function buildPostcssConfig(moduleFormat: ModuleFormat): string {
   const configObject = `{
   plugins: {

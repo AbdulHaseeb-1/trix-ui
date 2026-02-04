@@ -13,6 +13,7 @@ import {
   directoryExists,
   displayProjectInfo,
   displaySuccessMessage,
+  ensureInitProjectFiles,
   ensureGlobalStyleImport,
   fileExists,
   getConfigPath,
@@ -229,6 +230,12 @@ describe("init command", () => {
       "C:\\project",
       baseConfig,
       false
+    )
+    expect(ensureInitProjectFiles).toHaveBeenCalledWith(
+      "C:\\project",
+      baseConfig,
+      projectInfo,
+      expect.objectContaining({ cwd: "C:\\project" })
     )
     expect(setupGlobalStyles).toHaveBeenCalledWith(
       "C:\\project",

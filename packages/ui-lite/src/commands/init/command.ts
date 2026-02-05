@@ -23,7 +23,7 @@ import { ensureInitProjectFiles } from "./project-files.js"
 import { setupGlobalStyles, setupTailwind } from "./tailwind.js"
 import { ensureGlobalStyleImport } from "./style-imports.js"
 import { setupJavaScriptPaths, setupTypeScriptPaths } from "./tsconfig.js"
-import { ensureViteAliasSupport } from "./vite.js"
+import { validateViteAliasSupport } from "./vite.js"
 import type { InitOptions } from "./types.js"
 import { displayProjectInfo, displaySuccessMessage } from "./ui.js"
 
@@ -108,6 +108,17 @@ async function handleInitCommand(options: InitOptions): Promise<void> {
       }
     }
 
+    if (projectInfo.framework === "vite") {
+      spinner?.start("Validating Vite alias configuration...")
+      if (projectInfo.typescript) {
+        await setupTypeScriptPaths(cwd, projectInfo)
+      } else {
+        await setupJavaScriptPaths(cwd, projectInfo)
+      }
+      await validateViteAliasSupport(cwd, projectInfo)
+      spinner?.succeed("Vite alias configuration validated")
+    }
+
     spinner?.start("Checking dependencies...")
     const dependencies = await checkDependencies(cwd, projectInfo)
     spinner?.stop()
@@ -167,20 +178,16 @@ async function handleInitCommand(options: InitOptions): Promise<void> {
     await ensureGlobalStyleImport(cwd, projectInfo, config, options)
     spinner?.succeed("Global styles import configured")
 
-    if (projectInfo.typescript) {
-      spinner?.start("Validating TypeScript path alias...")
-      await setupTypeScriptPaths(cwd, projectInfo)
-      spinner?.succeed("TypeScript path alias validated")
-    } else {
-      spinner?.start("Validating JavaScript path alias...")
-      await setupJavaScriptPaths(cwd, projectInfo)
-      spinner?.succeed("JavaScript path alias validated")
-    }
-
-    if (projectInfo.framework === "vite") {
-      spinner?.start("Configuring Vite aliases...")
-      await ensureViteAliasSupport(cwd, projectInfo, { shouldLog })
-      spinner?.succeed("Vite aliases configured")
+    if (projectInfo.framework !== "vite") {
+      if (projectInfo.typescript) {
+        spinner?.start("Validating TypeScript path alias...")
+        await setupTypeScriptPaths(cwd, projectInfo)
+        spinner?.succeed("TypeScript path alias validated")
+      } else {
+        spinner?.start("Validating JavaScript path alias...")
+        await setupJavaScriptPaths(cwd, projectInfo)
+        spinner?.succeed("JavaScript path alias validated")
+      }
     }
 
     if (!(await lockfileExists(cwd))) {

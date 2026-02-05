@@ -384,6 +384,29 @@ async function resolveTsConfigTargets(cwd: string): Promise<string[]> {
   return appConfigPaths.length > 0 ? appConfigPaths : referencePaths
 }
 
+/**
+ * Resolve the tsconfig files that matter for Vite alias validation.
+ *
+ * Vite's default TypeScript templates split config between `tsconfig.json` and
+ * `tsconfig.app.json`. We validate both when present so `@/*` is consistently
+ * understood by the editor/typechecker and by Vite tooling that reads the root
+ * config.
+ */
+async function resolveViteTsConfigTargets(cwd: string): Promise<string[]> {
+  const rootPath = path.join(cwd, "tsconfig.json")
+  if (!(await fileExists(rootPath))) {
+    return []
+  }
+
+  const targets: string[] = [rootPath]
+  const appPath = path.join(cwd, "tsconfig.app.json")
+  if (await fileExists(appPath)) {
+    targets.push(appPath)
+  }
+
+  return targets
+}
+
 type AliasDocsLink = {
   label: string
   url: string
@@ -404,6 +427,10 @@ function getFrameworkAliasDocs(framework: ProjectInfo["framework"]): AliasDocsLi
       ]
     case "vite":
       return [
+        {
+          label: "shadcn/ui (Vite)",
+          url: "https://ui.shadcn.com/docs/installation/vite"
+        },
         {
           label: "Vite docs",
           url: "https://vitejs.dev/config/shared-options.html#resolve-alias"
@@ -735,7 +762,10 @@ async function validatePathAliasConfig(
 /**
  * Validate TypeScript path aliases across the project's relevant tsconfig files.
  *
- * When project references are used, we validate each referenced app config.
+ * For Vite projects, we validate `tsconfig.json` plus `tsconfig.app.json` (when present),
+ * matching the common Vite/shadcn split-config setup.
+ *
+ * For other projects using TS references, we validate each referenced app config.
  */
 export async function setupTypeScriptPaths(
   cwd: string,
@@ -745,7 +775,10 @@ export async function setupTypeScriptPaths(
     return
   }
 
-  const targets = await resolveTsConfigTargets(cwd)
+  const targets =
+    projectInfo.framework === "vite"
+      ? await resolveViteTsConfigTargets(cwd)
+      : await resolveTsConfigTargets(cwd)
 
   if (targets.length === 0) {
     throw new Error(

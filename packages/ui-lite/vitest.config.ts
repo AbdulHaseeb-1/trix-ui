@@ -10,17 +10,19 @@ export default defineConfig({
     restoreMocks: true,
     // Clear mock calls/instances automatically between tests.
     clearMocks: true,
-    // Run unit, integration, and contract tests under src.
-    include: ["src/**/__tests__/**/*.test.ts"],
+    // Run unit, integration, and contract tests under tests.
+    include: ["tests/**/*.test.ts"],
     // Exclude build output and tool folders to prevent stale tests.
     exclude: ["**/dist/**", "**/node_modules/**", "**/.turbo/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
-      lines: 80,
-      statements: 80,
-      branches: 80,
-      functions: 80,
+      thresholds: {
+        lines: 80,
+        statements: 80,
+        branches: 80,
+        functions: 80,
+      },
       exclude: [
         "**/dist/**",
         "**/node_modules/**",

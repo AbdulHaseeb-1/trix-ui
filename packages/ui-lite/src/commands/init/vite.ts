@@ -6,6 +6,10 @@ import { logger } from "../../lib/logger.js"
 import { collectDependencies, readPackageJson } from "./package-json.js"
 import type { ProjectInfo } from "./types.js"
 
+const SHADCN_VITE_DOCS_URL = "https://ui.shadcn.com/docs/installation/vite"
+const VITE_ALIAS_DOCS_URL =
+  "https://vitejs.dev/config/shared-options.html#resolve-alias"
+
 const VITE_CONFIG_FILES = [
   "vite.config.ts",
   "vite.config.js",
@@ -14,11 +18,100 @@ const VITE_CONFIG_FILES = [
 ]
 
 /**
+ * Validate that Vite can resolve `@/*` imports at runtime.
+ *
+ * TypeScript `paths` only affects the typechecker/editor. Vite still needs a
+ * resolver alias (or `vite-tsconfig-paths`) to handle `@/...` during dev/build.
+ *
+ * Throws a descriptive error when the Vite config is missing or does not define
+ * an `@` alias.
+ */
+export async function validateViteAliasSupport(
+  cwd: string,
+  projectInfo: ProjectInfo
+): Promise<void> {
+  if (projectInfo.framework !== "vite") {
+    return
+  }
+
+  const configPath = await findExistingFile(
+    VITE_CONFIG_FILES.map((file) => path.join(cwd, file))
+  )
+
+  if (!configPath) {
+    throw buildMissingViteConfigError()
+  }
+
+  const content = await fs.readFile(configPath, "utf-8")
+
+  if (hasAtAlias(content) || content.includes("tsconfigPaths(")) {
+    return
+  }
+
+  throw buildMissingViteAliasError(configPath, projectInfo)
+}
+
+/**
+ * Error when no Vite config file exists in the project root.
+ */
+function buildMissingViteConfigError(): Error {
+  const message = [
+    "Unable to find a Vite config file.",
+    "",
+    `trix-ui generates imports like \"@/...\". Vite must be configured to resolve them at runtime.`,
+    "",
+    `Expected one of: ${VITE_CONFIG_FILES.join(", ")}`,
+    "",
+    "Docs:",
+    `- shadcn/ui (Vite): ${SHADCN_VITE_DOCS_URL}`,
+    `- Vite resolve.alias: ${VITE_ALIAS_DOCS_URL}`
+  ].join("\n")
+
+  return new Error(message)
+}
+
+/**
+ * Error when the Vite config exists but does not define an `@` alias.
+ */
+function buildMissingViteAliasError(
+  configPath: string,
+  projectInfo: ProjectInfo
+): Error {
+  const aliasRoot = projectInfo.srcDir ? "./src" : "./"
+  const snippet = [
+    "import path from \"node:path\"",
+    "",
+    "export default {",
+    "  resolve: {",
+    "    alias: {",
+    `      \"@\": path.resolve(__dirname, \"${aliasRoot}\")`,
+    "    }",
+    "  }",
+    "}"
+  ].join("\n")
+
+  const message = [
+    `Missing Vite alias for \"@\" in ${path.basename(configPath)}.`,
+    "",
+    "TypeScript \"paths\" does not configure the Vite resolver. Add a runtime alias (or enable vite-tsconfig-paths):",
+    snippet,
+    "",
+    "Note: If your Vite config runs as ESM (no __dirname), use the URL-based alias example from the Vite docs link below.",
+    "",
+    "Docs:",
+    `- shadcn/ui (Vite): ${SHADCN_VITE_DOCS_URL}`,
+    `- Vite resolve.alias: ${VITE_ALIAS_DOCS_URL}`
+  ].join("\n")
+
+  return new Error(message)
+}
+
+/**
  * Ensure Vite projects can resolve `@/*` imports during local development/build.
  *
  * This is a best-effort edit of an existing Vite config:
  * - Enables `vite-tsconfig-paths` when installed
- * - Adds a `resolve.alias` entry for `@` → project root (or `src/`)
+ * - Adds a `resolve.alias` entry for `@` -> project root (or `src/`)
  *
  * If we can't confidently patch the file, we log a warning and move on.
  */
@@ -222,11 +315,22 @@ function ensureAlias(
  * Quick check for an existing `@` alias definition (object or array form).
  */
 function hasAtAlias(content: string): boolean {
-  if (/(find\s*:\s*['"]@['"])/.test(content)) {
+  // Strip comments to avoid false positives
+  const commentsParams: [RegExp, string][] = [
+    [/\/\*[\s\S]*?\*\//g, ""], // Multi-line comments
+    [/\/\/.*/g, ""] // Single-line comments
+  ]
+
+  const cleanContent = commentsParams.reduce(
+    (acc, [regex, replacement]) => acc.replace(regex, replacement),
+    content
+  )
+
+  if (/(find\s*:\s*['"]@['"])/.test(cleanContent)) {
     return true
   }
 
-  return /['"]@['"]\s*:/.test(content)
+  return /['"]@['"]\s*:/.test(cleanContent)
 }
 
 /**

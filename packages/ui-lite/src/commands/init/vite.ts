@@ -56,19 +56,17 @@ export async function validateViteAliasSupport(
  */
 function buildMissingViteConfigError(): Error {
   const message = [
-    "Unable to find a Vite config file.",
+    "✖ Validating import alias.",
     "",
-    `trix-ui generates imports like \"@/...\". Vite must be configured to resolve them at runtime.`,
+    "No Vite config file found.",
+    "trix-ui requires an import alias (@/*) to be configured.",
     "",
-    `Expected one of: ${VITE_CONFIG_FILES.join(", ")}`,
-    "",
-    "Docs:",
-    `- shadcn/ui (Vite): ${SHADCN_VITE_DOCS_URL}`,
-    `- Vite resolve.alias: ${VITE_ALIAS_DOCS_URL}`
+    "Visit https://trix-ui.com/docs/installation/vite to learn how to set it up."
   ].join("\n")
 
   return new Error(message)
 }
+
 
 /**
  * Error when the Vite config exists but does not define an `@` alias.
@@ -78,29 +76,14 @@ function buildMissingViteAliasError(
   projectInfo: ProjectInfo
 ): Error {
   const aliasRoot = projectInfo.srcDir ? "./src" : "./"
-  const snippet = [
-    "import path from \"node:path\"",
-    "",
-    "export default {",
-    "  resolve: {",
-    "    alias: {",
-    `      \"@\": path.resolve(__dirname, \"${aliasRoot}\")`,
-    "    }",
-    "  }",
-    "}"
-  ].join("\n")
 
   const message = [
-    `Missing Vite alias for \"@\" in ${path.basename(configPath)}.`,
+    "✖ Validating import alias.",
     "",
-    "TypeScript \"paths\" does not configure the Vite resolver. Add a runtime alias (or enable vite-tsconfig-paths):",
-    snippet,
+    "No import alias (@/*) found in your Vite config.",
+    "TypeScript paths do not affect Vite at runtime.",
     "",
-    "Note: If your Vite config runs as ESM (no __dirname), use the URL-based alias example from the Vite docs link below.",
-    "",
-    "Docs:",
-    `- shadcn/ui (Vite): ${SHADCN_VITE_DOCS_URL}`,
-    `- Vite resolve.alias: ${VITE_ALIAS_DOCS_URL}`
+    "Visit https://trix-ui.com/docs/installation/vite to learn how to set an import alias."
   ].join("\n")
 
   return new Error(message)

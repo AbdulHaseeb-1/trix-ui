@@ -1,6 +1,6 @@
 {
   "name": "trix-ui",
-  "version": "0.2.10",
+  "version": "0.2.13",
   "description": "Lite UI CLI, registry tooling, and templates.",
   "license": "MIT",
   "type": "module",
@@ -39,7 +39,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pub:beta": "pnpm build && pnpm publish --no-git-checks --access public --tag beta",
     "pub:release": "pnpm build && pnpm publish --access public",
-    "test": "vitest"
+    "test": "vitest",
+    "test:init": "pnpm dev init --cwd ../../../__test__/_react"
   },
   "dependencies": {
     "@antfu/ni": "^28.2.0",

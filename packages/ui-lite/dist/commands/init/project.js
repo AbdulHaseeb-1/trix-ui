@@ -3,8 +3,14 @@ import { detect } from "@antfu/ni";
 import { fileExists } from "../../lib/fs.js";
 import { directoryExists } from "./filesystem.js";
 import { collectDependencies, readPackageJson } from "./package-json.js";
+/**
+ * Infer the project's shape (framework, TS, Tailwind, common directories) from `cwd`.
+ *
+ * The result drives init decisions like which config templates to write and where
+ * to place `globals.css`.
+ */
 export async function detectProject(cwd) {
-    const [hasPackageJson, nextConfigs, viteConfigs, hasTsConfig, postCssConfigs, hasSrcDir, hasAppDir, hasPagesDir, componentsDirs,] = await Promise.all([
+    const [hasPackageJson, nextConfigs, viteConfigs, hasTsConfig, postCssConfigs, hasSrcDir, hasAppDir, hasPagesDir, hasSrcAppDir, hasSrcPagesDir, componentsDirs,] = await Promise.all([
         fileExists(path.join(cwd, "package.json")),
         Promise.all([
             fileExists(path.join(cwd, "next.config.js")),
@@ -24,6 +30,8 @@ export async function detectProject(cwd) {
         directoryExists(path.join(cwd, "src")),
         directoryExists(path.join(cwd, "app")),
         directoryExists(path.join(cwd, "pages")),
+        directoryExists(path.join(cwd, "src", "app")),
+        directoryExists(path.join(cwd, "src", "pages")),
         Promise.all([
             directoryExists(path.join(cwd, "components")),
             directoryExists(path.join(cwd, "src/components")),
@@ -35,7 +43,8 @@ export async function detectProject(cwd) {
     const hasNextConfig = nextConfigs.some(Boolean);
     const hasViteConfig = viteConfigs.some(Boolean);
     // const hasPostCssConfig = postCssConfigs.some(Boolean)
-    const hasComponentsDir = componentsDirs.some(Boolean);
+    const [hasRootComponentsDir, hasSrcComponentsDir] = componentsDirs;
+    const hasComponentsDir = hasRootComponentsDir || hasSrcComponentsDir;
     const packageJson = await readPackageJson(cwd);
     const dependencies = collectDependencies(packageJson);
     let framework = "unknown";
@@ -48,9 +57,8 @@ export async function detectProject(cwd) {
     else if (dependencies.react) {
         framework = "react";
     }
-    const hasTailwind = Boolean(dependencies.tailwindcss ||
-        dependencies["@tailwindcss/postcss"] ||
-        dependencies["@tailwindcss/vite"]);
+    const hasTailwind = Boolean(dependencies["@tailwindcss/postcss"] || dependencies["@tailwindcss/vite"]);
+    const usesSrcDir = framework === "next" ? hasSrcAppDir || hasSrcPagesDir : hasSrcDir;
     const detectedPm = await detect({ cwd });
     const packageManager = detectedPm ?? "npm";
     return {
@@ -58,11 +66,18 @@ export async function detectProject(cwd) {
         typescript: hasTsConfig,
         tailwind: hasTailwind,
         packageManager,
-        srcDir: hasSrcDir,
-        appDir: framework === "next" && hasAppDir && !hasPagesDir,
+        srcDir: usesSrcDir,
+        appDir: framework === "next" && (hasAppDir || hasSrcAppDir),
+        pagesDir: framework === "next" && (hasPagesDir || hasSrcPagesDir),
         hasComponents: hasComponentsDir,
     };
 }
+/**
+ * Validate that the project is compatible with `trix-ui init`.
+ *
+ * Returns hard errors for missing requirements (React/ReactDOM) and softer
+ * warnings for common footguns (missing TS types, mixed Next.js routers).
+ */
 export async function validateProject(cwd, projectInfo) {
     const errors = [];
     const warnings = [];
@@ -83,8 +98,16 @@ export async function validateProject(cwd, projectInfo) {
     if (!projectInfo.typescript) {
         warnings.push("TypeScript is not detected. TypeScript is recommended for better type safety.");
     }
-    if (projectInfo.framework === "next" && !projectInfo.appDir) {
-        warnings.push("Next.js Pages Router detected. App Router is recommended for new projects.");
+    if (projectInfo.framework === "next") {
+        if (projectInfo.pagesDir && !projectInfo.appDir) {
+            warnings.push("Next.js Pages Router detected. App Router is recommended for new projects.");
+        }
+        else if (projectInfo.appDir && projectInfo.pagesDir) {
+            warnings.push("Next.js App + Pages routers detected. Ensure globals and routing are aligned for both.");
+        }
+        else if (!projectInfo.appDir && !projectInfo.pagesDir) {
+            warnings.push("Next.js detected without app/ or pages/ directory. Initialization may be incomplete.");
+        }
     }
     if (projectInfo.framework === "unknown") {
         warnings.push("Could not detect framework. Manual configuration may be required.");

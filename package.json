@@ -25,7 +25,7 @@
     "v1:build": "pnpm --filter=v1 build",
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint:fix",
-    "preview": "turbo run preview",
+    "preview": "turbo run preview ",
     "typecheck": "turbo run typecheck",
     "format:write": "turbo run format:write",
     "format:check": "turbo run format:check",

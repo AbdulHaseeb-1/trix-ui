@@ -39,6 +39,7 @@ export const addSectionCommand = new Command("add-section")
         if (!(await directoryExists(cwd))) {
             logger.error(`Directory does not exist: ${cwd}`);
             process.exit(1);
+            return;
         }
         spinner?.start("Loading configuration...");
         const config = toAddConfig(await loadConfig(cwd));
@@ -51,11 +52,13 @@ export const addSectionCommand = new Command("add-section")
         if (availableSections.length === 0) {
             logger.error("No sections available in the registry.");
             process.exit(1);
+            return;
         }
         let requestedSections = normalizeEntryNames(sections);
         if (requestedSections.length === 0) {
             logger.error("No section names provided.");
             process.exit(1);
+            return;
         }
         if (requestedSections.includes("all")) {
             const allSections = getEntryNames(availableSections);
@@ -69,6 +72,7 @@ export const addSectionCommand = new Command("add-section")
             if (!shouldContinue) {
                 logger.info("Installation cancelled");
                 process.exit(0);
+                return;
             }
             requestedSections = allSections;
         }

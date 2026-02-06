@@ -950,8 +950,8 @@ export declare const registryBaseColorSchema: z.ZodObject<{
     cssVarsTemplate: z.ZodString;
 }, z.core.$strip>;
 export declare const registryResolvedItemsTreeSchema: z.ZodObject<{
-    devDependencies: z.ZodOptional<z.ZodArray<z.ZodString>>;
     dependencies: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    devDependencies: z.ZodOptional<z.ZodArray<z.ZodString>>;
     tailwind: z.ZodOptional<z.ZodObject<{
         config: z.ZodOptional<z.ZodObject<{
             content: z.ZodOptional<z.ZodArray<z.ZodString>>;

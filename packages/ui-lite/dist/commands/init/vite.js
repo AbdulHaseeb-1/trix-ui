@@ -39,15 +39,12 @@ export async function validateViteAliasSupport(cwd, projectInfo) {
  */
 function buildMissingViteConfigError() {
     const message = [
-        "Unable to find a Vite config file.",
+        "✖ Validating import alias.",
         "",
-        `trix-ui generates imports like \"@/...\". Vite must be configured to resolve them at runtime.`,
+        "No Vite config file found.",
+        "trix-ui requires an import alias (@/*) to be configured.",
         "",
-        `Expected one of: ${VITE_CONFIG_FILES.join(", ")}`,
-        "",
-        "Docs:",
-        `- shadcn/ui (Vite): ${SHADCN_VITE_DOCS_URL}`,
-        `- Vite resolve.alias: ${VITE_ALIAS_DOCS_URL}`
+        "Visit https://trix-ui.com/docs/installation/vite to learn how to set it up."
     ].join("\n");
     return new Error(message);
 }
@@ -56,26 +53,13 @@ function buildMissingViteConfigError() {
  */
 function buildMissingViteAliasError(configPath, projectInfo) {
     const aliasRoot = projectInfo.srcDir ? "./src" : "./";
-    const snippet = [
-        "import path from \"node:path\"",
-        "",
-        "export default {",
-        "  resolve: {",
-        "    alias: {",
-        `      \"@\": path.resolve(__dirname, \"${aliasRoot}\")`,
-        "    }",
-        "  }",
-        "}"
-    ].join("\n");
     const message = [
-        `Missing Vite alias for \"@\" in ${path.basename(configPath)}.`,
+        "✖ Validating import alias.",
         "",
-        "TypeScript \"paths\" does not configure the Vite resolver. Add a runtime alias (or enable vite-tsconfig-paths):",
-        snippet,
+        "No import alias (@/*) found in your Vite config.",
+        "TypeScript paths do not affect Vite at runtime.",
         "",
-        "Docs:",
-        `- shadcn/ui (Vite): ${SHADCN_VITE_DOCS_URL}`,
-        `- Vite resolve.alias: ${VITE_ALIAS_DOCS_URL}`
+        "Visit https://trix-ui.com/docs/installation/vite to learn how to set an import alias."
     ].join("\n");
     return new Error(message);
 }
@@ -84,7 +68,7 @@ function buildMissingViteAliasError(configPath, projectInfo) {
  *
  * This is a best-effort edit of an existing Vite config:
  * - Enables `vite-tsconfig-paths` when installed
- * - Adds a `resolve.alias` entry for `@` → project root (or `src/`)
+ * - Adds a `resolve.alias` entry for `@` -> project root (or `src/`)
  *
  * If we can't confidently patch the file, we log a warning and move on.
  */
@@ -236,10 +220,16 @@ function ensureAlias(content, projectInfo, isCommonJs) {
  * Quick check for an existing `@` alias definition (object or array form).
  */
 function hasAtAlias(content) {
-    if (/(find\s*:\s*['"]@['"])/.test(content)) {
+    // Strip comments to avoid false positives
+    const commentsParams = [
+        [/\/\*[\s\S]*?\*\//g, ""], // Multi-line comments
+        [/\/\/.*/g, ""] // Single-line comments
+    ];
+    const cleanContent = commentsParams.reduce((acc, [regex, replacement]) => acc.replace(regex, replacement), content);
+    if (/(find\s*:\s*['"]@['"])/.test(cleanContent)) {
         return true;
     }
-    return /['"]@['"]\s*:/.test(content);
+    return /['"]@['"]\s*:/.test(cleanContent);
 }
 /**
  * Ensure `path` is available in CommonJS configs so we can use `path.resolve(...)`.

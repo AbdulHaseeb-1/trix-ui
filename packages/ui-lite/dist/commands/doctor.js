@@ -11,7 +11,7 @@ export const doctorCommand = new Command("doctor")
     const cwd = path.resolve(options.cwd || process.cwd());
     const issues = [];
     if (!(await fileExists(getConfigPath(cwd)))) {
-        issues.push("Missing components.json. Run: ui init");
+        issues.push("Missing trix-ui.json. Run: ui init");
     }
     let config;
     try {

@@ -1,5 +1,6 @@
+import fs from "node:fs/promises";
 import path from "node:path";
-import { copyFileSafe, fileExists } from "./fs.js";
+import { copyFileSafe, fileExists, writeFile } from "./fs.js";
 import { resolveTargetPath, resolveTemplatePath, toPosix } from "./paths.js";
 import { resolveRegistrySource } from "./registry.js";
 export async function installRegistryEntries(options) {
@@ -34,7 +35,14 @@ export async function installRegistryEntries(options) {
         for (const file of entry.files) {
             const source = resolveTemplatePath(file.source, templatesPath);
             const target = resolveTargetPath(cwd, file.target, config.paths);
-            await copyFileSafe(source, target, Boolean(force));
+            if (shouldRewriteAliases(config, file.source)) {
+                const raw = await fs.readFile(source, "utf-8");
+                const rewritten = rewriteAliasImports(raw, target, config, cwd);
+                await writeFile(target, rewritten);
+            }
+            else {
+                await copyFileSafe(source, target, Boolean(force));
+            }
         }
         lockEntries[name] = {
             version: "1",
@@ -52,5 +60,43 @@ function normalizeLockFiles(cwd, files) {
         const relativePath = path.relative(cwd, filePath);
         return toPosix(relativePath);
     });
+}
+function shouldRewriteAliases(config, sourcePath) {
+    if (config.framework !== "react" && config.framework !== "unknown") {
+        return false;
+    }
+    const ext = path.extname(sourcePath).toLowerCase();
+    return ext === ".ts" || ext === ".tsx" || ext === ".js" || ext === ".jsx";
+}
+function rewriteAliasImports(content, targetPath, config, cwd) {
+    if (!content.includes("@/")) {
+        return content;
+    }
+    const aliasBase = resolveAliasBase(config, cwd);
+    const targetDir = path.dirname(targetPath);
+    const replaceSpecifier = (specifier) => {
+        const aliasPath = specifier.replace(/^@\//, "");
+        const absoluteTarget = path.resolve(aliasBase, aliasPath);
+        let relativePath = path.relative(targetDir, absoluteTarget);
+        relativePath = relativePath.replace(/\\\\/g, "/");
+        if (!relativePath.startsWith(".")) {
+            relativePath = `./${relativePath}`;
+        }
+        return relativePath;
+    };
+    const fromRegex = /(from\s+['"])(@\/[^'"]+)(['"])/g;
+    const importRegex = /(import\s+['"])(@\/[^'"]+)(['"])/g;
+    let next = content.replace(fromRegex, (_match, prefix, spec, suffix) => {
+        return `${prefix}${replaceSpecifier(spec)}${suffix}`;
+    });
+    next = next.replace(importRegex, (_match, prefix, spec, suffix) => {
+        return `${prefix}${replaceSpecifier(spec)}${suffix}`;
+    });
+    return next;
+}
+function resolveAliasBase(config, cwd) {
+    const utilsPath = config.paths.utils;
+    const baseDir = path.dirname(path.dirname(utilsPath));
+    return path.resolve(cwd, baseDir);
 }
 //# sourceMappingURL=install.js.map

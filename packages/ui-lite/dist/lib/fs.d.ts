@@ -18,7 +18,7 @@ export declare function readFile(filePath: string): Promise<string>;
 /**
  * Read and parse a JSON file with comprehensive error handling
  */
-export declare function readJsonFile<T = any>(filePath: string): Promise<T>;
+export declare function readJsonFile<T = unknown>(filePath: string): Promise<T>;
 /**
  * Write content to a file
  */
@@ -30,7 +30,7 @@ export declare function writeFileSafe(filePath: string, content: string, force?:
 /**
  * Write JSON to a file with pretty formatting
  */
-export declare function writeJsonFile(filePath: string, data: any, force?: boolean): Promise<void>;
+export declare function writeJsonFile(filePath: string, data: unknown, force?: boolean): Promise<void>;
 /**
  * Copy a file from source to destination
  */
@@ -69,7 +69,13 @@ export declare function isDirectory(dirPath: string): Promise<boolean>;
 /**
  * Read package.json with validation
  */
-export declare function readPackageJson(cwd: string): Promise<any>;
+export type PackageJson = {
+    name?: string;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    [key: string]: unknown;
+};
+export declare function readPackageJson(cwd: string): Promise<PackageJson>;
 /**
  * Update package.json dependencies
  */

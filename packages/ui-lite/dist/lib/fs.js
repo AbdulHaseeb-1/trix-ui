@@ -262,9 +262,6 @@ export async function isFile(filePath) {
 export async function isDirectory(dirPath) {
     return directoryExists(dirPath);
 }
-/**
- * Read package.json with validation
- */
 export async function readPackageJson(cwd) {
     const packageJsonPath = path.join(cwd, "package.json");
     try {

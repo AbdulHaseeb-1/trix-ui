@@ -5,7 +5,7 @@ import {
   fileExists,
   readFile,
   writeFile,
-  writeFileSafe
+  writeFileSafe,
 } from "../../lib/fs.js"
 import { BASE_CSS_VARS, TAILWIND_CONTENT_PATHS } from "./constants.js"
 import { readPackageJson } from "./package-json.js"
@@ -17,14 +17,14 @@ const TAILWIND_CONFIG_FILES = [
   "tailwind.config.ts",
   "tailwind.config.js",
   "tailwind.config.cjs",
-  "tailwind.config.mjs"
+  "tailwind.config.mjs",
 ]
 
 const POSTCSS_CONFIG_FILES = [
   "postcss.config.js",
   "postcss.config.cjs",
   "postcss.config.mjs",
-  "postcss.config.ts"
+  "postcss.config.ts",
 ]
 
 /**
@@ -54,6 +54,7 @@ export async function setupGlobalStyles(
   config: InitConfig,
   options: InitOptions
 ): Promise<void> {
+ 
   const stylesPath = path.resolve(cwd, config.paths.styles)
   const existingStyles = (await fileExists(stylesPath))
     ? await readFile(stylesPath)

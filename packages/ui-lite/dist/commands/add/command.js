@@ -50,6 +50,7 @@ export const addCommand = new Command("add")
         if (!(await directoryExists(cwd))) {
             logger.error(`Directory does not exist: ${cwd}`);
             process.exit(1);
+            return;
         }
         spinner?.start("Loading configuration...");
         const config = toAddConfig(await loadConfig(cwd));
@@ -62,6 +63,7 @@ export const addCommand = new Command("add")
         if (requestedComponents.length === 0) {
             logger.error("No component names provided.");
             process.exit(1);
+            return;
         }
         if (requestedComponents.includes("all")) {
             const allComponents = getComponentNames(registry);
@@ -75,6 +77,7 @@ export const addCommand = new Command("add")
             if (!shouldContinue) {
                 logger.info("Installation cancelled");
                 process.exit(0);
+                return;
             }
             requestedComponents = allComponents;
         }

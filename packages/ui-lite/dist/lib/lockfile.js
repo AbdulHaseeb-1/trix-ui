@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileExists, readJsonFile, writeJsonFile } from "./fs.js";
+import { fromPosix } from "./paths.js";
 const LOCKFILE_VERSION = 1;
 const LOCKFILE_DIRNAME = ".ui";
 const LOCKFILE_FILENAME = "lock.json";
@@ -143,7 +144,7 @@ export async function listInstalledComponents(cwd, type) {
 /**
  * Validate lockfile integrity
  */
-export async function validateLockfile(cwd, config) {
+export async function validateLockfile(cwd, _config) {
     const errors = [];
     const warnings = [];
     try {
@@ -152,15 +153,20 @@ export async function validateLockfile(cwd, config) {
         if (lockfile.version > LOCKFILE_VERSION) {
             errors.push(`Lockfile version ${lockfile.version} is newer than supported version ${LOCKFILE_VERSION}`);
         }
-        // Verify installed files exist
-        for (const [name, component] of Object.entries(lockfile.components)) {
-            for (const file of component.files || []) {
-                const filePath = path.join(cwd, config.paths.components, file);
-                if (!(await fileExists(filePath))) {
-                    warnings.push(`Component '${name}' file missing: ${file}`);
+        const validateEntries = async (label, entries) => {
+            for (const [name, entry] of Object.entries(entries)) {
+                for (const file of entry.files || []) {
+                    const filePath = path.resolve(cwd, fromPosix(file));
+                    if (!(await fileExists(filePath))) {
+                        warnings.push(`${label} '${name}' file missing: ${file}`);
+                    }
                 }
             }
-        }
+        };
+        await validateEntries("Component", lockfile.components);
+        await validateEntries("Section", lockfile.sections);
+        await validateEntries("Wrapper", lockfile.wrappers);
+        await validateEntries("Composite", lockfile.composites);
     }
     catch (error) {
         errors.push(error.message);

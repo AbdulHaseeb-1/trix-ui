@@ -14,7 +14,7 @@ export declare function validateViteAliasSupport(cwd: string, projectInfo: Proje
  *
  * This is a best-effort edit of an existing Vite config:
  * - Enables `vite-tsconfig-paths` when installed
- * - Adds a `resolve.alias` entry for `@` → project root (or `src/`)
+ * - Adds a `resolve.alias` entry for `@` -> project root (or `src/`)
  *
  * If we can't confidently patch the file, we log a warning and move on.
  */

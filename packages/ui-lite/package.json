@@ -1,6 +1,6 @@
 {
   "name": "trix-ui",
-  "version": "0.2.14",
+  "version": "0.3.2",
   "description": "Lite UI CLI, registry tooling, and templates.",
   "license": "MIT",
   "type": "module",

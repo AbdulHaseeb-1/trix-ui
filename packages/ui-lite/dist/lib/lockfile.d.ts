@@ -56,7 +56,7 @@ export declare function listInstalledComponents(cwd: string, type?: "components"
 /**
  * Validate lockfile integrity
  */
-export declare function validateLockfile(cwd: string, config: TrixUIConfig): Promise<{
+export declare function validateLockfile(cwd: string, _config: TrixUIConfig): Promise<{
     valid: boolean;
     errors: string[];
     warnings: string[];

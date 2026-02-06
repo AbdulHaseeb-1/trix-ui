@@ -36,9 +36,7 @@ export function displayProjectInfo(projectInfo: ProjectInfo): void {
       routerLabel = "Pages Router"
     }
 
-    console.log(
-      `${chalk.cyan("Next.js Router:")} ${chalk.white(routerLabel)}`
-    )
+    console.log(`${chalk.cyan("Next.js Router:")} ${chalk.white(routerLabel)}`)
   }
   console.log(chalk.gray("\u00c4".repeat(50)) + "\n")
 }
@@ -50,22 +48,24 @@ export function displaySuccessMessage(
   projectInfo: ProjectInfo,
   config: InitConfig
 ): void {
-  console.log("\n" + chalk.green.bold("\u00fb trix-ui initialized successfully!"))
+  console.log(
+    "\n" + chalk.green.bold("\u00fb trix-ui initialized successfully!")
+  )
   console.log("\n" + chalk.bold("Next steps:"))
   console.log(
     chalk.gray("  1.") +
       " Verify global styles are loaded (auto-imported when an entry file is detected)."
   )
   console.log(
-    chalk.gray(`     Style path: ${config.paths.styles.replace(/\\/g, "/")}\n`)
+    chalk.gray(
+      `     Style path: ${config.framework == "vite" ? "src/index.css" : config.paths.styles.replace(/\\/g, "/")}\n`
+    )
   )
   console.log(
     chalk.gray("  2.") +
       " Add components using: " +
       chalk.cyan("trix-ui add <component>")
   )
-  console.log(
-    chalk.gray("  3.") + " Start building with trix-ui components!"
-  )
+  console.log(chalk.gray("  3.") + " Start building with trix-ui components!")
   console.log()
 }

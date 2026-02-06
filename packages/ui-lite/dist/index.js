@@ -3,9 +3,9 @@ import { Command } from "commander";
 import { createRequire } from "node:module";
 import { addCommand } from "./commands/add.js";
 import { addCompositeCommand } from "./commands/add-composite.js";
-import { addSectionCommand } from "./commands/add-section.js";
+// import { addSectionCommand } from "./commands/add-section.js"
 import { addWrapperCommand } from "./commands/add-wrapper.js";
-// import { buildCommand } from "./commands/build.js"
+import { buildCommand } from "./commands/build.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
@@ -21,9 +21,9 @@ const program = new Command()
 program.addCommand(initCommand);
 program.addCommand(addCommand);
 program.addCommand(addCompositeCommand);
-program.addCommand(addSectionCommand);
+// program.addCommand(addSectionCommand)
 program.addCommand(addWrapperCommand);
-// program.addCommand(buildCommand)
+program.addCommand(buildCommand);
 program.addCommand(removeCommand);
 program.addCommand(listCommand);
 program.addCommand(doctorCommand);

@@ -1,6 +1,8 @@
+import path from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
-import { getRegistryComposites, getRegistrySections, getRegistryWrappers, loadBundledRegistry } from "../lib/registry.js";
+import { getRegistryComposites, getRegistrySections, getRegistryWrappers, loadBundledRegistry, loadRegistry } from "../lib/registry.js";
+import { configExists, loadConfig } from "../lib/config.js";
 function printGroup(title, entries) {
     const count = entries.length;
     console.log(`${chalk.bold(title)} ${chalk.gray(`(${count})`)}`);
@@ -15,13 +17,17 @@ function printGroup(title, entries) {
 export const listCommand = new Command("list")
     .description("List available components, sections, wrappers, and composites in the registry")
     .option("-t, --type <type>", "filter by type: components, sections, wrappers, composites, or all", "all")
-    .action(async () => {
+    .option("-c, --cwd <path>", "working directory to load registry config")
+    .action(async (options) => {
     try {
-        const registry = await loadBundledRegistry();
+        const cwd = path.resolve(options.cwd || process.cwd());
+        const registry = (await configExists(cwd))
+            ? await loadRegistry(await loadConfig(cwd), cwd)
+            : await loadBundledRegistry();
         const sections = getRegistrySections(registry);
         const wrappers = getRegistryWrappers(registry);
         const composites = getRegistryComposites(registry);
-        const type = String(listCommand.opts().type || "all").toLowerCase();
+        const type = String(options.type || "all").toLowerCase();
         const filter = type;
         if (filter !== "components" &&
             filter !== "sections" &&
@@ -30,6 +36,7 @@ export const listCommand = new Command("list")
             filter !== "all") {
             console.error(`Invalid type: ${type}. Use components, sections, wrappers, composites, or all.`);
             process.exit(1);
+            return;
         }
         console.log(chalk.bold("Registry Catalog"));
         console.log(chalk.gray("--------------------------------------------------"));

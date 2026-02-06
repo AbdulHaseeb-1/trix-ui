@@ -21,10 +21,10 @@ function formatArgs(args) {
 }
 export const logger = {
     error(...args) {
-        console.log(highlighter.error(formatArgs(args)));
+        console.error(highlighter.error(formatArgs(args)));
     },
     warn(...args) {
-        console.log(highlighter.warn(formatArgs(args)));
+        console.warn(highlighter.warn(formatArgs(args)));
     },
     info(...args) {
         console.log(highlighter.info(formatArgs(args)));

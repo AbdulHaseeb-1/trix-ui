@@ -17,7 +17,7 @@ changes in a lockfile so removals are safe and predictable.
 
 ## Repository Layout
 - `apps/v1`: Next.js App Router site for the public-facing UI, docs, and previews.
-- `packages/ui-lite`: The `trix-ui` CLI, registry tooling, and installable templates.
+- `packages/trix-ui`: The `trix-ui` CLI, registry tooling, and installable templates.
 - `packages/TESTING_PLAN.md`: Testing inventory and strategy for packages.
 - `__test__`: Local fixture apps and examples.
 
@@ -28,10 +28,10 @@ A registry is a JSON catalog of UI assets. Each entry defines where templates li
 should be installed in a user project. It also declares dependencies.
 
 Templates
-Templates live in `packages/ui-lite/templates`. They are the source files copied into a project.
+Templates live in `packages/trix-ui/templates`. They are the source files copied into a project.
 
 Config
-`trix-ui.json` is the project config created by `ui init`. It declares install paths and registry
+`trix-ui.json` is the project config created by `trix-ui init`. It declares install paths and registry
 settings, and it is validated by the CLI.
 
 Lockfile
@@ -44,7 +44,7 @@ validated with strong TypeScript types before rendering.
 
 ## High-Level Architecture
 
-CLI Flow (packages/ui-lite)
+CLI Flow (packages/trix-ui)
 `CLI -> Config -> Registry -> Dependency analysis -> File copy -> Lockfile update -> Optional npm install`
 
 Docs Flow (apps/v1)
@@ -60,21 +60,21 @@ Docs Flow (apps/v1)
 - Next.js App Router structure with marketing and docs routes.
 
 ## CLI Overview
-The CLI package is `trix-ui` and exposes the `ui` command. It is implemented in
-`packages/ui-lite/src` using Commander, prompts, and a structured logger.
+The CLI package is `trix-ui` and exposes the `trix-ui` command (with a `ui` alias). It is implemented in
+`packages/trix-ui/src` using Commander, prompts, and a structured logger.
 
-Commands (from `packages/ui-lite/src/index.ts`)
-- `ui init`: Initialize a project, create config, set up CSS variables, and create a lockfile.
-- `ui add <name...>`: Install component templates.
-- `ui add-wrapper <name...>`: Install wrapper templates.
-- `ui add-composite <name...>`: Install composite templates.
-- `ui remove`: Remove installed assets tracked in the lockfile.
-- `ui list`: List available registry entries.
-- `ui doctor`: Validate config, registry, and required files.
-- `ui build`: Build registry items into JSON files for external consumption.
+Commands (from `packages/trix-ui/src/index.ts`)
+- `trix-ui init`: Initialize a project, create config, set up CSS variables, and create a lockfile.
+- `trix-ui add <name...>`: Install component templates.
+- `trix-ui add-wrapper <name...>`: Install wrapper templates.
+- `trix-ui add-composite <name...>`: Install composite templates.
+- `trix-ui remove`: Remove installed assets tracked in the lockfile.
+- `trix-ui list`: List available registry entries.
+- `trix-ui doctor`: Validate config, registry, and required files.
+- `trix-ui build`: Build registry items into JSON files for external consumption.
 
 ## Registry Format
-The default registry lives at `packages/ui-lite/registry/index.json`. It contains
+The default registry lives at `packages/trix-ui/registry/index.json`. It contains
 components, wrappers, and composites. Each entry defines template sources and targets.
 
 Example (truncated)
@@ -99,7 +99,7 @@ Example (truncated)
 ```
 
 ## Project Config
-`trix-ui.json` is written by `ui init` and can be customized for paths and registry source.
+`trix-ui.json` is written by `trix-ui init` and can be customized for paths and registry source.
 
 Example
 ```json
@@ -154,10 +154,10 @@ Build
 - `pnpm --filter=v1 build`
 
 ## Testing
-Automated tests currently live in `packages/ui-lite` and run with Vitest.
+Automated tests currently live in `packages/trix-ui` and run with Vitest.
 See `packages/TESTING_PLAN.md` for full details and coverage expectations.
 
-Run tests for `ui-lite`
+Run tests for `trix-ui`
 - `pnpm --filter=trix-ui test`
 - `pnpm --filter=trix-ui test -- --coverage`
 
@@ -168,9 +168,9 @@ Set them in `.env` based on `.env.example`.
 - `NEXT_PUBLIC_V0_URL`
 
 ## Add a New UI Asset
-- Add a template under `packages/ui-lite/templates`.
-- Add a registry entry in `packages/ui-lite/registry/index.json`.
-- Run `ui add <name>` in a target project to verify the install.
+- Add a template under `packages/trix-ui/templates`.
+- Add a registry entry in `packages/trix-ui/registry/index.json`.
+- Run `trix-ui add <name>` in a target project to verify the install.
 
 ## Glossary
 - Registry: JSON catalog of installable UI assets.
@@ -180,4 +180,4 @@ Set them in `.env` based on `.env.example`.
 
 ## Status Notes
 - This repo is a monorepo managed with pnpm workspaces and Turbo.
-- Only `packages/ui-lite` currently includes automated tests.
+- Only `packages/trix-ui` currently includes automated tests.

@@ -204,7 +204,7 @@ importers:
         specifier: ^5
         version: 5.9.3
 
-  packages/ui-lite:
+  packages/trix-ui:
     dependencies:
       '@antfu/ni':
         specifier: ^28.2.0

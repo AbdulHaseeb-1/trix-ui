@@ -34,7 +34,7 @@
     "ui:publish:beta": "pnpm --filter=trix-ui pub:beta",
     "ui:publish:release": "pnpm --filter=trix-ui pub:release",
     "dev:docs": "turbo run dev --filter=v1 ",
-    "test": "pnpm --filter=./packages/ui-lite run test"
+    "test": "pnpm --filter=./packages/trix-ui run test"
   },
   "packageManager": "pnpm@10.28.0",
   "dependencies": {

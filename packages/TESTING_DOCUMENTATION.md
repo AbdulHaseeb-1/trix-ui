@@ -5,7 +5,7 @@
 **Document Version:** 1.0  
 **Date:** February 5, 2026  
 **Project:** trix-ui (Lite UI CLI, Registry Tooling, and Templates)  
-**Module Under Test:** packages/ui-lite
+**Module Under Test:** packages/trix-ui
 
 ---
 
@@ -41,19 +41,19 @@ This test plan describes the testing approach for the trix-ui CLI package, a com
 
 | Item | Version | Location |
 |------|---------|----------|
-| CLI Entry Point | 0.2.9 | `packages/ui-lite/src/index.ts` |
-| Add Command | 0.2.9 | `packages/ui-lite/src/commands/add.ts` |
-| Add Section Command | 0.2.9 | `packages/ui-lite/src/commands/add-section.ts` |
-| Add Wrapper Command | 0.2.9 | `packages/ui-lite/src/commands/add-wrapper.ts` |
-| Add Composite Command | 0.2.9 | `packages/ui-lite/src/commands/add-composite.ts` |
-| Init Command | 0.2.9 | `packages/ui-lite/src/commands/init.ts` |
-| Remove Command | 0.2.9 | `packages/ui-lite/src/commands/remove.ts` |
-| List Command | 0.2.9 | `packages/ui-lite/src/commands/list.ts` |
-| Doctor Command | 0.2.9 | `packages/ui-lite/src/commands/doctor.ts` |
-| Config Library | 0.2.9 | `packages/ui-lite/src/lib/config.ts` |
-| Lockfile Library | 0.2.9 | `packages/ui-lite/src/lib/lockfile.ts` |
-| Registry Library | 0.2.9 | `packages/ui-lite/src/lib/registry.ts` |
-| Paths Library | 0.2.9 | `packages/ui-lite/src/lib/paths.ts` |
+| CLI Entry Point | 0.2.9 | `packages/trix-ui/src/index.ts` |
+| Add Command | 0.2.9 | `packages/trix-ui/src/commands/add.ts` |
+| Add Section Command | 0.2.9 | `packages/trix-ui/src/commands/add-section.ts` |
+| Add Wrapper Command | 0.2.9 | `packages/trix-ui/src/commands/add-wrapper.ts` |
+| Add Composite Command | 0.2.9 | `packages/trix-ui/src/commands/add-composite.ts` |
+| Init Command | 0.2.9 | `packages/trix-ui/src/commands/init.ts` |
+| Remove Command | 0.2.9 | `packages/trix-ui/src/commands/remove.ts` |
+| List Command | 0.2.9 | `packages/trix-ui/src/commands/list.ts` |
+| Doctor Command | 0.2.9 | `packages/trix-ui/src/commands/doctor.ts` |
+| Config Library | 0.2.9 | `packages/trix-ui/src/lib/config.ts` |
+| Lockfile Library | 0.2.9 | `packages/trix-ui/src/lib/lockfile.ts` |
+| Registry Library | 0.2.9 | `packages/trix-ui/src/lib/registry.ts` |
+| Paths Library | 0.2.9 | `packages/trix-ui/src/lib/paths.ts` |
 
 ## 1.4 Features to be Tested
 
@@ -104,11 +104,11 @@ graph TB
 
 | Criteria | Threshold | Status |
 |----------|-----------|--------|
-| All tests pass | 100% | ✅ PASS (80/80) |
-| Statement coverage | ≥80% | ⚠️ FAIL (65.2%) |
-| Branch coverage | ≥80% | ⚠️ FAIL (50.18%) |
-| Function coverage | ≥80% | ⚠️ FAIL (70.51%) |
-| Line coverage | ≥80% | ⚠️ FAIL (64.51%) |
+| All tests pass | 100% | âœ… PASS (80/80) |
+| Statement coverage | â‰¥80% | âš ï¸ FAIL (65.2%) |
+| Branch coverage | â‰¥80% | âš ï¸ FAIL (50.18%) |
+| Function coverage | â‰¥80% | âš ï¸ FAIL (70.51%) |
+| Line coverage | â‰¥80% | âš ï¸ FAIL (64.51%) |
 
 ## 1.7 Test Deliverables
 
@@ -399,7 +399,7 @@ node -v  # Should match .nvmrc (v18+)
 pnpm --filter=trix-ui test
 
 # OR from package directory
-cd packages/ui-lite
+cd packages/trix-ui
 pnpm test --run
 ```
 
@@ -410,7 +410,7 @@ pnpm test --run
 pnpm --filter=trix-ui test -- --coverage
 
 # OR from package directory
-pnpm -C packages/ui-lite test -- --coverage
+pnpm -C packages/trix-ui test -- --coverage
 ```
 
 ### 4.3.3 Run Specific Test File
@@ -474,47 +474,47 @@ Integration and E2E tests automatically create test data:
 ### Complete Test File List (19 files)
 
 ```
-packages/ui-lite/src/
-├── __tests__/
-│   ├── contracts/
-│   │   └── registry.test.ts
-│   ├── e2e/
-│   │   └── cli.test.ts
-│   ├── helpers/
-│   │   └── fs.ts
-│   └── integration/
-│       └── commands.integration.test.ts
-├── commands/
-│   ├── __tests__/
-│   │   ├── add-composite.test.ts
-│   │   ├── add-entry.mocks.ts
-│   │   ├── add-section.test.ts
-│   │   ├── add-wrapper.test.ts
-│   │   ├── cli-mocks.ts
-│   │   ├── doctor.mocks.ts
-│   │   ├── doctor.test.ts
-│   │   ├── list.mocks.ts
-│   │   ├── list.test.ts
-│   │   ├── remove.mocks.ts
-│   │   └── remove.test.ts
-│   ├── add/
-│   │   └── __tests__/
-│   │       ├── add.mocks.ts
-│   │       └── add.test.ts
-│   └── init/
-│       └── __tests__/
-│           ├── init.mocks.ts
-│           ├── init.test.ts
-│           ├── tailwind.test.ts
-│           ├── tsconfig.test.ts
-│           └── vite.test.ts
-└── lib/
-    └── __tests__/
-        ├── config.test.ts
-        ├── install.test.ts
-        ├── lockfile.test.ts
-        ├── paths.test.ts
-        └── registry.test.ts
+packages/trix-ui/src/
+â”œâ”€â”€ __tests__/
+â”‚   â”œâ”€â”€ contracts/
+â”‚   â”‚   â””â”€â”€ registry.test.ts
+â”‚   â”œâ”€â”€ e2e/
+â”‚   â”‚   â””â”€â”€ cli.test.ts
+â”‚   â”œâ”€â”€ helpers/
+â”‚   â”‚   â””â”€â”€ fs.ts
+â”‚   â””â”€â”€ integration/
+â”‚       â””â”€â”€ commands.integration.test.ts
+â”œâ”€â”€ commands/
+â”‚   â”œâ”€â”€ __tests__/
+â”‚   â”‚   â”œâ”€â”€ add-composite.test.ts
+â”‚   â”‚   â”œâ”€â”€ add-entry.mocks.ts
+â”‚   â”‚   â”œâ”€â”€ add-section.test.ts
+â”‚   â”‚   â”œâ”€â”€ add-wrapper.test.ts
+â”‚   â”‚   â”œâ”€â”€ cli-mocks.ts
+â”‚   â”‚   â”œâ”€â”€ doctor.mocks.ts
+â”‚   â”‚   â”œâ”€â”€ doctor.test.ts
+â”‚   â”‚   â”œâ”€â”€ list.mocks.ts
+â”‚   â”‚   â”œâ”€â”€ list.test.ts
+â”‚   â”‚   â”œâ”€â”€ remove.mocks.ts
+â”‚   â”‚   â””â”€â”€ remove.test.ts
+â”‚   â”œâ”€â”€ add/
+â”‚   â”‚   â””â”€â”€ __tests__/
+â”‚   â”‚       â”œâ”€â”€ add.mocks.ts
+â”‚   â”‚       â””â”€â”€ add.test.ts
+â”‚   â””â”€â”€ init/
+â”‚       â””â”€â”€ __tests__/
+â”‚           â”œâ”€â”€ init.mocks.ts
+â”‚           â”œâ”€â”€ init.test.ts
+â”‚           â”œâ”€â”€ tailwind.test.ts
+â”‚           â”œâ”€â”€ tsconfig.test.ts
+â”‚           â””â”€â”€ vite.test.ts
+â””â”€â”€ lib/
+    â””â”€â”€ __tests__/
+        â”œâ”€â”€ config.test.ts
+        â”œâ”€â”€ install.test.ts
+        â”œâ”€â”€ lockfile.test.ts
+        â”œâ”€â”€ paths.test.ts
+        â””â”€â”€ registry.test.ts
 ```
 
 ## 5.4 Dependencies
@@ -552,34 +552,34 @@ Tests     : 80 passed (80)
 
 | Test File | Tests | Status | Duration |
 |-----------|-------|--------|----------|
-| `registry.test.ts` (contracts) | 1 | ✅ | 19ms |
-| `cli.test.ts` (e2e) | 1 | ✅ | 3209ms |
-| `commands.integration.test.ts` | 1 | ✅ | ~2000ms |
-| `add.test.ts` | 10 | ✅ | ~200ms |
-| `add-composite.test.ts` | 6 | ✅ | ~150ms |
-| `add-section.test.ts` | 6 | ✅ | ~150ms |
-| `add-wrapper.test.ts` | 6 | ✅ | ~150ms |
-| `doctor.test.ts` | 4 | ✅ | ~100ms |
-| `list.test.ts` | 5 | ✅ | ~100ms |
-| `remove.test.ts` | 5 | ✅ | ~100ms |
-| `init.test.ts` | 10 | ✅ | ~300ms |
-| `tailwind.test.ts` | 8 | ✅ | ~200ms |
-| `tsconfig.test.ts` | 6 | ✅ | ~150ms |
-| `vite.test.ts` | 4 | ✅ | ~100ms |
-| `config.test.ts` | 3 | ✅ | ~100ms |
-| `lockfile.test.ts` | 4 | ✅ | ~100ms |
-| `paths.test.ts` | 4 | ✅ | 12ms |
-| `registry.test.ts` (lib) | 3 | ✅ | ~100ms |
-| `install.test.ts` | 3 | ✅ | ~100ms |
+| `registry.test.ts` (contracts) | 1 | âœ… | 19ms |
+| `cli.test.ts` (e2e) | 1 | âœ… | 3209ms |
+| `commands.integration.test.ts` | 1 | âœ… | ~2000ms |
+| `add.test.ts` | 10 | âœ… | ~200ms |
+| `add-composite.test.ts` | 6 | âœ… | ~150ms |
+| `add-section.test.ts` | 6 | âœ… | ~150ms |
+| `add-wrapper.test.ts` | 6 | âœ… | ~150ms |
+| `doctor.test.ts` | 4 | âœ… | ~100ms |
+| `list.test.ts` | 5 | âœ… | ~100ms |
+| `remove.test.ts` | 5 | âœ… | ~100ms |
+| `init.test.ts` | 10 | âœ… | ~300ms |
+| `tailwind.test.ts` | 8 | âœ… | ~200ms |
+| `tsconfig.test.ts` | 6 | âœ… | ~150ms |
+| `vite.test.ts` | 4 | âœ… | ~100ms |
+| `config.test.ts` | 3 | âœ… | ~100ms |
+| `lockfile.test.ts` | 4 | âœ… | ~100ms |
+| `paths.test.ts` | 4 | âœ… | 12ms |
+| `registry.test.ts` (lib) | 3 | âœ… | ~100ms |
+| `install.test.ts` | 3 | âœ… | ~100ms |
 
 ### 6.2.3 Coverage Metrics
 
 | Metric | Target | Achieved | Status |
 |--------|--------|----------|--------|
-| Statements | 80% | 65.2% | ⚠️ Below |
-| Branches | 80% | 50.18% | ⚠️ Below |
-| Functions | 80% | 70.51% | ⚠️ Below |
-| Lines | 80% | 64.51% | ⚠️ Below |
+| Statements | 80% | 65.2% | âš ï¸ Below |
+| Branches | 80% | 50.18% | âš ï¸ Below |
+| Functions | 80% | 70.51% | âš ï¸ Below |
+| Lines | 80% | 64.51% | âš ï¸ Below |
 
 ### 6.2.4 High Coverage Areas (100%)
 
@@ -738,7 +738,7 @@ pie title Test Distribution by Type
 
 ## 8.5 Production Readiness Assessment
 
-### ✅ Production-Ready Aspects
+### âœ… Production-Ready Aspects
 
 1. **Multi-Level Testing:** Comprehensive pyramid with unit, integration, contract, and e2e tests
 2. **Isolation:** Proper mock patterns prevent test interference
@@ -747,7 +747,7 @@ pie title Test Distribution by Type
 5. **Contract Testing:** Registry-template consistency verified
 6. **Fast Execution:** 4.78s total test time enables rapid CI/CD
 
-### ⚠️ Areas Requiring Improvement
+### âš ï¸ Areas Requiring Improvement
 
 1. **Coverage Gaps:** 35% of code untested
 2. **Interactive Prompts:** Not tested (prompts.ts at 0%)
@@ -784,10 +784,10 @@ To achieve production-grade status, the team should focus on:
 2. Adding tests for currently untested modules
 3. Improving branch coverage for complex configuration logic
 
-**Overall Assessment:** ⚠️ **CONDITIONAL PASS**
+**Overall Assessment:** âš ï¸ **CONDITIONAL PASS**
 
-- Functional tests: ✅ PASS
-- Coverage requirements: ⚠️ FAIL (needs improvement)
+- Functional tests: âœ… PASS
+- Coverage requirements: âš ï¸ FAIL (needs improvement)
 
 ---
 
